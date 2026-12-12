@@ -39,7 +39,7 @@ interface StudioPrefs {
 @Component({
   selector: 'app-document-studio-tab',
   standalone: true,
-  imports: [FormsModule, MatIconModule, ButtonComponent],
+  imports: [FormsModule, MatIconModule],
   templateUrl: './document-studio-tab.component.html',
   styleUrl: './document-studio-tab.component.css',
   host: { class: 'flex flex-1 overflow-hidden min-w-0 h-full' },

@@ -30,7 +30,7 @@
 
   <div class="flex-1 flex overflow-hidden min-h-0">
     <!-- Graph canvas -->
-    <div class="flex-1 min-w-0 overflow-auto p-3">
+    <div #graphViewport class="flex-1 min-w-0 overflow-auto p-3 kg-viewport">
       @if (error()) {
         <div class="kg-error">
           <mat-icon class="text-accent-rose text-base w-4 h-4">error</mat-icon>
@@ -58,7 +58,15 @@
             </p>
           </div>
         } @else {
-          <svg class="kg-svg" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet">
+          <svg
+            class="kg-svg"
+            [attr.viewBox]="viewBox().x + ' ' + viewBox().y + ' ' + viewBox().w + ' ' + viewBox().h"
+            preserveAspectRatio="xMidYMid meet"
+            (pointerdown)="onPointerDown($event)"
+            (pointermove)="onPointerMove($event)"
+            (pointerup)="onPointerUp()"
+            (pointerleave)="onPointerUp()"
+          >
             @for (e of g.edges; track e.source + '-' + e.target) {
               @let a = positions().get(e.source);
               @let b = positions().get(e.target);
@@ -97,7 +105,20 @@
               }
             }
           </svg>
-          <p class="kg-hint">Clicca un nodo per vedere i documenti collegati.</p>
+          <div class="kg-zoom-controls">
+            <button type="button" (click)="zoomIn()" title="Zoom avanti">
+              <mat-icon class="text-sm w-4 h-4">zoom_in</mat-icon>
+            </button>
+            <button type="button" (click)="zoomOut()" title="Zoom indietro">
+              <mat-icon class="text-sm w-4 h-4">zoom_out</mat-icon>
+            </button>
+            <button type="button" (click)="resetZoom()" title="Adatta alla vista">
+              <mat-icon class="text-sm w-4 h-4">fit_screen</mat-icon>
+            </button>
+          </div>
+          <p class="kg-hint">
+            Trascina per spostarti · rotella per zoomare · clicca un nodo per i collegamenti.
+          </p>
         }
       }
     </div>

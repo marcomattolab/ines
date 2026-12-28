@@ -1,5 +1,9 @@
 /* Knowledge Graph */
 
+.kg-viewport {
+  position: relative;
+}
+
 .kg-svg {
   width: 100%;
   max-height: 100%;
@@ -12,7 +16,12 @@
     var(--bg-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  cursor: default;
+  cursor: grab;
+  touch-action: none;
+}
+
+.kg-svg:active {
+  cursor: grabbing;
 }
 
 .kg-edge {
@@ -58,6 +67,34 @@
   font-size: 11px;
   color: var(--text-2);
   margin: 10px 0 0;
+}
+
+.kg-zoom-controls {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kg-zoom-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+  color: var(--text-1);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.kg-zoom-controls button:hover {
+  color: var(--accent-green);
+  border-color: color-mix(in srgb, var(--accent-green) 45%, transparent);
 }
 
 .kg-empty {

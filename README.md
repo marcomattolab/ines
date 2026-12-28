@@ -13,7 +13,7 @@ Each hub groups related tools with an internal navigation bar (chips), keeping t
 | # | Tab             | Category    | Tools inside                                                                                       |
 | - | --------------- | ----------- | -------------------------------------------------------------------------------------------------- |
 | 1 | **Assistant**   | Productivity | Chat (streaming, RAG) · Voice (wake word "Hey Ines", speech recognition & TTS) · Daily Brief (proactive on-device summary) |
-| 2 | **Knowledge**   | Productivity | Second Brain (notes, semantic memory, folders) · Project (documents workspace)                     |
+| 2 | **Knowledge**   | Productivity | Second Brain (notes, semantic memory, folders) · Project (documents workspace) · Knowledge Graph (document linking) |
 | 3 | **Todo**        | Productivity | Task manager with 20-level undo, priorities, categories & reminders                                |
 | 4 | **Meeting**     | Productivity | Real-time speech-to-text recorder with automated action items & minutes                            |
 | 5 | **Translate**   | Productivity | Debounced offline translator with auto-detection                                                    |
@@ -43,6 +43,7 @@ ines-ng/src/app/
 │   ├── speech.service.ts          # Web Speech API recognition & speech synthesis
 │   ├── second-brain.service.ts    # Second Brain notes, folders & BM25/semantic retrieval
 │   ├── knowledge-manager.service.ts # Knowledge base document store & RAG
+│   ├── knowledge-graph.ts        # Document graph: semantic/keyword linking + force layout
 │   ├── project.service.ts         # Project workspace document management
 │   ├── base-indexed-db.service.ts # Abstract base class for IndexedDB storage
 │   ├── text-processing.service.ts # Extractors for PDF, DOCX, PPTX, HTML, Markdown
@@ -76,13 +77,14 @@ ines-ng/src/app/
 │   ├── info-modal/                # System information & privacy details
 │   ├── assistant-tab/             # Hub: chat + voice + daily brief
 │   ├── daily-brief-tab/           # Proactive on-device daily briefing panel
-│   ├── knowledge-tab/             # Hub: brain + project
+│   ├── knowledge-tab/             # Hub: brain + project + knowledge graph
 │   ├── code-tab/                  # Hub: coding + dev-agent + agents
 │   ├── labs-tab/                  # Hub: 8 vision/gesture experiments
 │   ├── chat-tab/                  # Multi-turn conversational chat
 │   ├── voice-tab/                 # Voice assistant panel
 │   ├── brain-tab/                 # Second Brain folder explorer, notes & semantic related-notes
 │   ├── project-tab/               # Workspace project file manager
+│   ├── knowledge-graph-tab/       # Interactive document graph (semantic/keyword links)
 │   ├── coding-tab/                # Code playground & generator
 │   ├── dev-agent-tab/             # Autonomous coding agent & diff viewer
 │   ├── agents-tab/                # Custom agents & skills manager

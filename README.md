@@ -2,11 +2,11 @@
 
 Intelligent Neural Edge System (INES) is a client-side Progressive Web Application (PWA) built with **Angular 22** that executes neural network models entirely inside the user's browser via **WebGPU/WebAssembly** acceleration. No server, no external API keys, and no personal data ever leaving the device.
 
-INES is organized into **8 tab hubs** — grouped workspaces (Assistant, Knowledge, Code, Learning, Labs…) that share a single local **LiteRT-LM** session and dedicated client-side perceptual models (MediaPipe Tasks, Tesseract.js, EmbeddingGemma).
+INES is organized into **10 tab hubs** — grouped workspaces (Assistant, Knowledge, Todo, Meeting, Translate, Code, Learning, Certifications, Documents, Labs…) that share a single local **LiteRT-LM** session and dedicated client-side perceptual models (MediaPipe Tasks, Tesseract.js, EmbeddingGemma).
 
 ---
 
-## 📑 Tab Hubs (8 workspaces)
+## 📑 Tab Hubs (10 workspaces)
 
 Each hub groups related tools with an internal navigation bar (chips), keeping the sidebar clean:
 
@@ -19,7 +19,9 @@ Each hub groups related tools with an internal navigation bar (chips), keeping t
 | 5 | **Translate**   | Productivity | Debounced offline translator with auto-detection                                                    |
 | 6 | **Code**        | Dev & Studio | Code assistant (syntax highlight, sandbox) · DevAgent (autonomous) · Agents (catalog & skills)     |
 | 7 | **Learning**    | Dev & Studio | Chat Q&A · Summary · Mind Map · Study Plan · Quiz · Flashcards · Fill Blanks · Matching · Open Q&A · Slides (HTML + PPTX) |
-| 8 | **Labs**        | Vision & AI | Vision · Vision Assist · OCR & PII · Gestures · Pinch Scroll · Head Cursor · Background · Tris     |
+| 8 | **Certifications** | Dev & Studio | Certification trainer: practice quizzes & exam simulations (AWS, Java…)                                |
+| 9 | **Documents**   | Dev & Studio | Edge OCR document → Markdown conversion via local MiniCPM (FastAPI backend)                        |
+| 10 | **Labs**       | Vision & AI | Vision · Vision Assist · OCR & PII · Gestures · Pinch Scroll · Head Cursor · Background · Tris     |
 
 ---
 
@@ -45,6 +47,7 @@ ines-ng/src/app/
 │   ├── base-indexed-db.service.ts # Abstract base class for IndexedDB storage
 │   ├── text-processing.service.ts # Extractors for PDF, DOCX, PPTX, HTML, Markdown
 │   ├── ocr.service.ts             # Tesseract.js local OCR worker
+│   ├── document-studio.service.ts # MiniCPM Document Studio client (local FastAPI OCR pipeline)
 │   ├── pii.ts                     # PII pattern detection (IBAN, CF, Luhn card, VAT, IP)
 │   ├── vision.service.ts          # MediaPipe Face/Gesture/Hand/Pose landmarker orchestration
 │   ├── mediapipe-tasks.service.ts # MediaPipe Hand/Face/Selfie-segmentation task loaders (shared)
@@ -85,6 +88,8 @@ ines-ng/src/app/
 │   ├── translate-tab/             # Offline multi-language translator
 │   ├── todo-tab/                  # Smart daily planner
 │   ├── learning-tab/              # RAG study tools, quizzes, mind maps & slides
+│   ├── certifications-tab/        # Certification trainer & exam simulations
+│   ├── document-studio-tab/       # Edge OCR document → Markdown conversion (MiniCPM)
 │   ├── vision-tab/                # Computer vision & object detection
 │   ├── vision-assist-tab/         # Assistive camera vision & reading assistant
 │   ├── pii-ocr-tab/               # Document OCR with interactive PII redactor
@@ -114,7 +119,7 @@ Run from the `ines-ng/` directory:
 | --------------------------- | ----------------------------------------------------- |
 | `npm start`                 | Launch Angular dev server at `http://localhost:4200`  |
 | `npm run build`             | Compile production build into `dist/ines-ng/browser/` |
-| `npm test`                  | Run Vitest unit tests once (CI-friendly, 189 tests)   |
+| `npm test`                  | Run Vitest unit tests once (CI-friendly, 265 tests)   |
 | `npm run vitest`            | Run Vitest in interactive watch mode                  |
 | `npm run cypress:run`       | Execute Cypress E2E headless test suite               |
 | `npm run cypress:open`      | Open Cypress interactive E2E runner                   |
@@ -126,7 +131,7 @@ Run from the `ines-ng/` directory:
 ## ⚡ Performance & Lazy Loading Architecture
 
 - **Eager Shell**: The application shell, status bar and the default **Assistant** hub load instantly.
-- **On-Demand Tabs**: The other 7 hubs use `@defer (when activeTab() === '...')`, so heavy dependencies (PptxGenJS, Tesseract.js, Mermaid, MediaPipe Vision tasks, pdfjs-dist, mammoth) are isolated into lazy chunks loaded only when the hub is first opened.
+- **On-Demand Tabs**: The other 9 hubs use `@defer (when activeTab() === '...')`, so heavy dependencies (PptxGenJS, Tesseract.js, Mermaid, MediaPipe Vision tasks, pdfjs-dist, mammoth) are isolated into lazy chunks loaded only when the hub is first opened.
 - **Hub Sub-Tools**: Within each hub, sub-tools are rendered with `@if`, so switching tools **destroys** the previous component — this stops the webcam and animation frames when you leave a camera tool (e.g. in Labs), instead of keeping it running in the background.
 - **On-device Models**: The LLM (LiteRT-LM) and the embedding model (EmbeddingGemma 2) are cached in IndexedDB for instant reloads; vision models (MediaPipe `.task`) are fetched once and cached too.
 

@@ -43,6 +43,23 @@ export interface DocJob {
   finished_at?: string;
 }
 
+export interface DocFsRoots {
+  home: string;
+  demo: string;
+  desktop: string;
+  documents: string;
+  downloads: string;
+}
+
+export interface DocFsBrowse {
+  path: string;
+  parent: string;
+  home: string;
+  demo: string;
+  dirs: string[];
+  files: string[];
+}
+
 const BASE_URL_KEY = 'ines_doc_studio_url';
 const DEFAULT_BASE_URL = 'http://127.0.0.1:8000';
 
@@ -137,6 +154,16 @@ export class DocumentStudioService {
         this.health.set(null);
         this.healthError.set(true);
       },
+    });
+  }
+
+  fsRoots() {
+    return this.http.get<DocFsRoots>(`${this.baseUrl()}/api/fs/roots`);
+  }
+
+  browseFs(path: string) {
+    return this.http.get<DocFsBrowse>(`${this.baseUrl()}/api/fs/browse`, {
+      params: { path },
     });
   }
 

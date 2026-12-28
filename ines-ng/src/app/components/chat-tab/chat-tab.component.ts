@@ -348,6 +348,7 @@ export class ChatTabComponent implements AfterViewChecked, OnInit, OnDestroy {
         const userMsgs = kept.filter((m) => m.role === 'user').length;
         const assistantMsgs = kept.filter((m) => m.role === 'ai').length;
         this.history = this.history.slice(0, userMsgs + assistantMsgs - 2);
+        void this.llm.endSession('chat');
       }
       this.editingMessageId.set(null);
       this.nextId = this.messages().reduce((max, m) => Math.max(max, m.id), 0) + 1;
@@ -376,7 +377,7 @@ export class ChatTabComponent implements AfterViewChecked, OnInit, OnDestroy {
     this.typing.set(true);
     this.shouldScroll = true;
 
-    let systemPrompt = SYSTEM_CHAT;
+    const systemPrompt = SYSTEM_CHAT;
     let sourceNames: string[] = [];
     const contextParts: string[] = [];
 
@@ -401,16 +402,25 @@ export class ChatTabComponent implements AfterViewChecked, OnInit, OnDestroy {
     }
 
     sourceNames = [...new Set(sourceNames)];
-    if (contextParts.length > 0) {
-      systemPrompt += `\n\nYou have access to the user's personal knowledge base and second brain (saved notes and documents). Use the provided context when it is relevant and cite the source. If the context doesn't contain the answer, answer from your own knowledge.\n\nContext:\n${contextParts.join('\n\n')}`;
-    }
+    // RAG instructions + retrieved content are passed per-turn as `context`
+    // (prepended to the user message) so the *system* prompt stays stable and
+    // the live conversation can reuse its KV cache across turns.
+    const contextText = contextParts.length
+      ? `Use the user's personal knowledge base and second brain (saved notes and documents) when relevant, and cite the source. If the context doesn't contain the answer, answer from your own knowledge.\n\nContext:\n${contextParts.join('\n\n')}`
+      : '';
 
-    const trimmed = this.llm.trimConversation(systemPrompt, modelText, this.history.slice(-6, -1));
+    const fullUserMsg = contextText ? `${contextText}\n\n${modelText}` : modelText;
+    const trimmed = this.llm.trimConversation(
+      systemPrompt,
+      fullUserMsg,
+      this.history.slice(-6, -1),
+    );
     const aiId = this.nextId++;
 
     try {
       let full = '';
-      await this.llm.generateQueued(
+      await this.llm.generateInSessionQueued(
+        'chat',
         systemPrompt,
         modelText,
         trimmed,
@@ -433,7 +443,7 @@ export class ChatTabComponent implements AfterViewChecked, OnInit, OnDestroy {
           }
           this.shouldScroll = true;
         },
-        this.abortController?.signal,
+        { signal: this.abortController?.signal, context: contextText },
       );
       this.history.push({ role: 'assistant', content: full });
       if (this.history.length > MAX_HISTORY_LENGTH)
@@ -480,6 +490,7 @@ export class ChatTabComponent implements AfterViewChecked, OnInit, OnDestroy {
       }
     }
     this.history = cutIdx >= 0 ? this.history.slice(0, cutIdx) : [];
+    void this.llm.endSession('chat');
     // Reuse the full model input (incl. extracted attachment text) so
     // regenerating an attachment message does not lose the file content.
     const modelText = lastUser.modelText ?? lastUser.text;
@@ -488,6 +499,7 @@ export class ChatTabComponent implements AfterViewChecked, OnInit, OnDestroy {
 
   clear() {
     this.history = [];
+    void this.llm.endSession('chat');
     this.messages.set([{ id: this.nextId++, role: 'ai', text: 'Chat cleaned. Can I help you?' }]);
     this.tokenInfo.set('');
     this.storage.remove(CHAT_STORAGE_KEY);
@@ -533,6 +545,7 @@ export class ChatTabComponent implements AfterViewChecked, OnInit, OnDestroy {
         role: m.role === 'ai' ? 'assistant' : 'user',
         content: m.text,
       }));
+      void this.llm.endSession('chat');
       this.tokenInfo.set(`${this.history.length} messages in history`);
       this.persist();
       this.toast.success(`Imported ${imported.length} messages`);

@@ -72,6 +72,14 @@
           [(ngModel)]="sourceDir"
           placeholder="/percorso/assoluto/della/cartella"
         />
+        <button
+          type="button"
+          class="ds-browse-btn"
+          (click)="openPicker('source')"
+          title="Sfoglia cartella sorgente"
+        >
+          <mat-icon class="scale-75">folder_open</mat-icon>
+        </button>
       </div>
 
       <label class="ds-label" for="ds-output">Cartella di destinazione</label>
@@ -83,6 +91,14 @@
           [(ngModel)]="outputDir"
           placeholder="/percorso/assoluto/di/uscita"
         />
+        <button
+          type="button"
+          class="ds-browse-btn"
+          (click)="openPicker('output')"
+          title="Sfoglia cartella di destinazione"
+        >
+          <mat-icon class="scale-75">folder_open</mat-icon>
+        </button>
       </div>
 
       <div class="ds-options">
@@ -310,6 +326,117 @@
           } @else if (infoHtml(); as doc) {
             <div [innerHTML]="doc"></div>
           }
+        </div>
+      </div>
+    </div>
+  }
+
+  @if (pickerOpen()) {
+    <div class="ds-modal-backdrop" (click)="closePicker()">
+      <div class="ds-modal ds-picker-modal" (click)="$event.stopPropagation()">
+        <div class="ds-modal-head">
+          <h3>
+            {{ pickerTarget() === 'source' ? 'Cartella sorgente' : 'Cartella di destinazione' }}
+          </h3>
+          <button class="ds-modal-close" (click)="closePicker()" title="Chiudi">✕</button>
+        </div>
+
+        <div class="ds-picker-body">
+          @if (roots(); as r) {
+            <div class="ds-picker-roots">
+              <button
+                type="button"
+                class="ds-quick-btn"
+                (click)="browseTo(r.home)"
+                [disabled]="!r.home"
+              >
+                ⌂ Home
+              </button>
+              <button
+                type="button"
+                class="ds-quick-btn"
+                (click)="browseTo(r.documents)"
+                [disabled]="!r.documents"
+              >
+                Documenti
+              </button>
+              <button
+                type="button"
+                class="ds-quick-btn"
+                (click)="browseTo(r.downloads)"
+                [disabled]="!r.downloads"
+              >
+                Download
+              </button>
+              <button
+                type="button"
+                class="ds-quick-btn"
+                (click)="browseTo(r.desktop)"
+                [disabled]="!r.desktop"
+              >
+                Scrivania
+              </button>
+              @if (r.demo) {
+                <button type="button" class="ds-quick-btn ds-quick-demo" (click)="browseTo(r.demo)">
+                  ★ Demo
+                </button>
+              }
+            </div>
+          }
+
+          <div class="ds-picker-path">
+            <button
+              type="button"
+              class="ds-up-btn"
+              (click)="goParent()"
+              [disabled]="!pickerParent()"
+              title="Cartella superiore"
+            >
+              ↑
+            </button>
+            <code title="{{ pickerPath() }}">{{ pickerPath() || '…' }}</code>
+          </div>
+
+          @if (pickerError()) {
+            <p class="ds-picker-error">{{ pickerError() }}</p>
+          }
+
+          <div class="ds-picker-list">
+            @if (pickerLoading()) {
+              <div class="ds-picker-loading">
+                <div class="ds-spinner"></div>
+                Lettura directory…
+              </div>
+            } @else {
+              @if (!pickerDirs().length && !pickerFiles().length) {
+                <p class="ds-picker-empty">Nessuna sottocartella qui.</p>
+              }
+              @for (d of pickerDirs(); track d) {
+                <button type="button" class="ds-picker-item" (click)="browseTo(d)">
+                  <mat-icon class="scale-75 ds-picker-folder">folder</mat-icon>
+                  <span>{{ basename(d) }}</span>
+                </button>
+              }
+              @for (f of pickerFiles(); track f) {
+                <div class="ds-picker-item ds-picker-file">
+                  <mat-icon class="scale-75">description</mat-icon>
+                  <span>{{ basename(f) }}</span>
+                </div>
+              }
+            }
+          </div>
+        </div>
+
+        <div class="ds-picker-footer">
+          <button type="button" class="ds-picker-cancel" (click)="closePicker()">Annulla</button>
+          <button
+            type="button"
+            class="ds-picker-select"
+            (click)="selectCurrent()"
+            [disabled]="!pickerPath()"
+          >
+            Seleziona questa cartella
+          </button>
         </div>
       </div>
     </div>

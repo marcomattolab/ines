@@ -100,14 +100,23 @@ Verifica rapida: `./scripts/health.sh`
 
 ## Utilizzo nel tab Documents
 
-1. Inserisci un **percorso assoluto** in _Cartella sorgente_.
+1. Inserisci un **percorso assoluto** in _Cartella sorgente_ — oppure usa il pulsante
+   **Sfoglia** (icona cartella) accanto al campo per scegliere la cartella da un
+   selettore con le scorciatoie **Home**, **Documenti**, **Download**, **Scrivania** e
+   **Demo**.
 2. Inserisci un **percorso assoluto** in _Cartella di destinazione_ (deve essere fuori
-   dalla sorgente).
+   dalla sorgente) — anche qui puoi usare **Sfoglia**.
 3. Scegli se **includere le sottocartelle** e se **sovrascrivere** i `.md` esistenti.
 4. Clicca **Avvia conversione**.
 
 Il pannello di monitoraggio mostra percentuale, file corrente, pagine, contatori
 (successo/errore/saltati), feed dei file ed eventuali errori.
+
+### Cartella demo
+
+Nel repository è presente `demo-input/` con file di esempio pronti all'uso
+(`benvenuto.txt`, `dati.csv`, `estratto-ocr.png`). Apri il selettore cartella e premi
+**★ Demo** per puntare direttamente a questa cartella come sorgente.
 
 ---
 
@@ -116,6 +125,8 @@ Il pannello di monitoraggio mostra percentuale, file corrente, pagine, contatori
 | Metodo | Endpoint         | Descrizione                                                    |
 | ------ | ---------------- | -------------------------------------------------------------- |
 | `GET`  | `/api/health`    | disponibilità CLI, backend, modello e LibreOffice              |
+| `GET`  | `/api/fs/roots`  | posizioni rapide per il selettore (home, demo, documenti, …)   |
+| `GET`  | `/api/fs/browse` | elenco sottocartelle e file supportati di una directory        |
 | `POST` | `/api/jobs`      | avvia un job: `{source_dir, output_dir, recursive, overwrite}` |
 | `GET`  | `/api/jobs/{id}` | progresso, contatori ed errori per file                        |
 

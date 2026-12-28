@@ -46,3 +46,17 @@ describe('LlmService — generate guard rails', () => {
     await expect(svc.generate('system', 'hi', [], () => {})).rejects.toThrow(/Model not loaded/);
   });
 });
+
+describe('LlmService — persistent conversation sessions', () => {
+  it('throws when no model is loaded', async () => {
+    const svc = new LlmService();
+    await expect(svc.generateInSession('chat', 'system', 'hi', [], () => {})).rejects.toThrow(
+      /Model not loaded/,
+    );
+  });
+
+  it('endSession is a no-op when the session does not exist', async () => {
+    const svc = new LlmService();
+    await expect(svc.endSession('missing')).resolves.toBeUndefined();
+  });
+});

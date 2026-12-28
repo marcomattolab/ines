@@ -5,7 +5,7 @@
 set -euo pipefail
 
 backend="${APP_HOST:-127.0.0.1}:${APP_PORT:-8000}"
-frontend="127.0.0.1:4200"
+frontend="localhost:4200"
 ocr="127.0.0.1:18499"
 
 check() {

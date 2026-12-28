@@ -24,6 +24,7 @@ import {
   isFinishedStatus,
   statusLabel as docStatusLabel,
 } from '../../core/services/document-studio.service';
+import type { DocFsRoots } from '../../core/services/document-studio.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 
@@ -60,6 +61,17 @@ export class DocumentStudioTabComponent implements OnInit, OnDestroy {
   readonly infoHtml = signal<SafeHtml | null>(null);
   readonly infoLoading = signal(false);
   readonly infoError = signal('');
+
+  // Directory picker
+  readonly pickerOpen = signal(false);
+  readonly pickerTarget = signal<'source' | 'output'>('source');
+  readonly pickerPath = signal('');
+  readonly pickerParent = signal('');
+  readonly pickerDirs = signal<string[]>([]);
+  readonly pickerFiles = signal<string[]>([]);
+  readonly pickerLoading = signal(false);
+  readonly pickerError = signal('');
+  readonly roots = signal<DocFsRoots | null>(null);
 
   private readonly modalBody = viewChild<ElementRef<HTMLElement>>('modalBody');
   private mermaidP: Promise<any> | null = null;
@@ -117,6 +129,7 @@ export class DocumentStudioTabComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.studio.checkHealth();
+    this.loadRoots();
   }
 
   ngOnDestroy(): void {
@@ -168,6 +181,89 @@ export class DocumentStudioTabComponent implements OnInit, OnDestroy {
 
   closeInfo(): void {
     this.infoOpen.set(false);
+  }
+
+  // ---- Directory picker ----
+
+  private loadRoots(): void {
+    this.studio.fsRoots().subscribe({
+      next: (r) => this.roots.set(r),
+      error: () => {
+        /* backend offline: il picker mostrerà l'errore quando aperto */
+      },
+    });
+  }
+
+  openPicker(target: 'source' | 'output'): void {
+    this.pickerTarget.set(target);
+    this.pickerOpen.set(true);
+    this.pickerError.set('');
+    const current = target === 'source' ? this.sourceDir() : this.outputDir();
+    const startFrom = () => {
+      const fallback = this.roots()?.home || this.roots()?.demo || '';
+      const start = current.trim() || fallback;
+      this.browseTo(start, fallback);
+    };
+    if (this.roots()) {
+      startFrom();
+    } else {
+      // Assicura che le radici rapide siano disponibili prima di navigare.
+      this.studio.fsRoots().subscribe({
+        next: (r) => {
+          this.roots.set(r);
+          startFrom();
+        },
+        error: () => startFrom(),
+      });
+    }
+  }
+
+  closePicker(): void {
+    this.pickerOpen.set(false);
+  }
+
+  browseTo(path: string, fallbackOnError?: string): void {
+    if (!path) return;
+    this.pickerLoading.set(true);
+    this.pickerError.set('');
+    this.studio.browseFs(path).subscribe({
+      next: (res) => {
+        this.pickerPath.set(res.path);
+        this.pickerParent.set(res.parent || '');
+        this.pickerDirs.set(res.dirs || []);
+        this.pickerFiles.set(res.files || []);
+        this.pickerLoading.set(false);
+      },
+      error: (err) => {
+        // Se la cartella salvata non esiste più, torna a una radice valida.
+        if (fallbackOnError && fallbackOnError !== path) {
+          this.browseTo(fallbackOnError);
+          return;
+        }
+        this.pickerError.set(err?.error?.detail ?? 'Impossibile leggere la directory.');
+        this.pickerLoading.set(false);
+      },
+    });
+  }
+
+  goParent(): void {
+    if (this.pickerParent()) this.browseTo(this.pickerParent());
+  }
+
+  selectCurrent(): void {
+    if (!this.pickerPath()) return;
+    if (this.pickerTarget() === 'source') {
+      this.sourceDir.set(this.pickerPath());
+    } else {
+      this.outputDir.set(this.pickerPath());
+    }
+    this.closePicker();
+  }
+
+  basename(path: string): string {
+    const trimmed = path.replace(/\/+$/, '');
+    const idx = trimmed.lastIndexOf('/');
+    return idx >= 0 ? trimmed.slice(idx + 1) : trimmed;
   }
 
   private loadPrefs(): StudioPrefs {

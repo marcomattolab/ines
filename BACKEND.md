@@ -13,6 +13,7 @@ ines/
 │   ├── app/main.py           # API + pipeline OCR
 │   ├── requirements.txt
 │   └── run.py
+├── demo-input/               # cartella demo con file di esempio per il tab Documents
 ├── scripts/
 │   ├── setup.sh              # installa backend / SDK / llm / office (idempotente)
 │   ├── start_be.sh           # avvia OCR + backend insieme

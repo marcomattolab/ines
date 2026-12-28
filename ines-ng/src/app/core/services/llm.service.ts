@@ -23,6 +23,35 @@ export interface SamplerParams {
 export const PRECISE_SAMPLER: SamplerParams = { temperature: 0.2, topK: 20 };
 
 /**
+ * Options for persistent multi-turn conversations (see `generateInSession`).
+ * A session keeps one LiteRT-LM `Conversation` alive between turns so the
+ * KV cache from previous turns is reused instead of re-prefilling the whole
+ * system prompt + history on every message.
+ */
+export interface SessionOptions {
+  signal?: AbortSignal;
+  maxOutputTokens?: number;
+  sampler?: SamplerParams;
+  /** Variable per-turn context (e.g. RAG results) prepended to the user message. */
+  context?: string;
+}
+
+/** Internal state of one live (KV-cache-reusing) conversation. */
+interface ConversationSession {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  conversation: any;
+  /** Stable system preface for this session — reused while it does not change. */
+  system: string;
+  /** Turns already sent to the live conversation (used for compaction/rebuild). */
+  turns: ChatMessage[];
+}
+
+/** Live conversations are compacted once they grow past this many turns. */
+const SESSION_MAX_TURNS = 16;
+/** …keeping this many of the most recent turns after compaction. */
+const SESSION_KEEP_TURNS = 8;
+
+/**
  * LiteRT-LM Web API (the replacement for the deprecated MediaPipe LLM
  * Inference API). Pinned to an exact version because the JS API is currently
  * in Early Preview. WASM is auto-loaded from the package's `wasm/` directory.
@@ -75,6 +104,7 @@ export class LlmService {
   private engine: any = null;
   private lastRequestTime = 0;
   private queue: Promise<unknown> = Promise.resolve();
+  private sessions = new Map<string, ConversationSession>();
 
   /**
    * Builds a LiteRT-LM Engine from a model source (URL, File or Blob).
@@ -127,6 +157,7 @@ export class LlmService {
 
   async initModel(file: File): Promise<void> {
     this.modelStatus.set('loading');
+    void this.resetSessions();
     this.setProgress(5, 'Initializing LiteRT-LM runtime...');
 
     try {
@@ -149,6 +180,7 @@ export class LlmService {
 
   async initModelFromUrl(url: string, fileName: string): Promise<void> {
     this.modelStatus.set('loading');
+    void this.resetSessions();
     this.setProgress(5, 'Connecting to model stream...');
 
     try {
@@ -310,6 +342,174 @@ export class LlmService {
     return result;
   }
 
+  /**
+   * Queued variant of `generateInSession` (same FIFO semantics as
+   * `generateQueued`) so interactive callers can await instead of receiving a
+   * "model busy" error.
+   */
+  generateInSessionQueued(
+    sessionKey: string,
+    system: string,
+    userMsg: string,
+    history: ChatMessage[] = [],
+    onToken: (partial: string, done: boolean, full: string) => void,
+    options: SessionOptions = {},
+  ): Promise<string> {
+    const run = () =>
+      options.signal?.aborted
+        ? Promise.reject(new DOMException('Aborted', 'AbortError'))
+        : this.generateInSession(sessionKey, system, userMsg, history, onToken, options);
+    const result = this.queue.then(run, run);
+    this.queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
+  /**
+   * Multi-turn generation that reuses one live conversation per `sessionKey`.
+   *
+   * Unlike `generate()` (which rebuilds and re-prefills system + history on
+   * every call), this keeps the LiteRT-LM `Conversation` (and therefore its
+   * KV cache) alive between turns. On an SLM running on CPU/WebGPU this is
+   * typically the single largest latency win for chat: follow-up turns only
+   * pay for the new tokens, not for re-processing the whole context.
+   *
+   * `history` is only used to (re)build the conversation when a session is
+   * created, compacted or recovered — never on the hot path.
+   */
+  async generateInSession(
+    sessionKey: string,
+    system: string,
+    userMsg: string,
+    history: ChatMessage[] = [],
+    onToken: (partial: string, done: boolean, full: string) => void,
+    options: SessionOptions = {},
+  ): Promise<string> {
+    if (!this.engine) throw new Error('Model not loaded. Click "Load Model" first.');
+    if (this.isBusy())
+      throw new Error('Model is busy processing another request. Wait for it to finish.');
+
+    this.isBusy.set(true);
+    this.lastRequestTime = Date.now();
+
+    try {
+      const { signal, maxOutputTokens, sampler, context } = options;
+      const contextText = (context ?? '').trim();
+      const message = contextText ? `${contextText}\n\n${userMsg}` : userMsg;
+      const emitted = { value: false };
+
+      let session = await this.getOrCreateSession(
+        sessionKey,
+        system,
+        history,
+        maxOutputTokens,
+        sampler,
+      );
+
+      try {
+        if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+        const full = await this.streamConversation(
+          session.conversation,
+          message,
+          onToken,
+          signal,
+          emitted,
+        );
+        session.turns.push({ role: 'user', content: message });
+        session.turns.push({ role: 'assistant', content: full });
+        await this.compactSession(sessionKey, session, maxOutputTokens, sampler);
+        return full;
+      } catch (err) {
+        // A conversation that errored/aborted mid-turn has unknown state. Drop
+        // it so the next call rebuilds cleanly from the caller's history.
+        await this.dropSession(sessionKey, session);
+        // Retry once on transient errors only when no partial output was shown
+        // (avoids duplicated text). Aborts are re-thrown immediately.
+        if (!(err instanceof DOMException && err.name === 'AbortError') && !emitted.value) {
+          session = await this.getOrCreateSession(
+            sessionKey,
+            system,
+            history,
+            maxOutputTokens,
+            sampler,
+          );
+          const full = await this.streamConversation(
+            session.conversation,
+            message,
+            onToken,
+            signal,
+            emitted,
+          );
+          session.turns.push({ role: 'user', content: message });
+          session.turns.push({ role: 'assistant', content: full });
+          await this.compactSession(sessionKey, session, maxOutputTokens, sampler);
+          return full;
+        }
+        throw err;
+      }
+    } finally {
+      this.isBusy.set(false);
+    }
+  }
+
+  /** Ends a live session, releasing its conversation (e.g. on chat clear/import). */
+  async endSession(sessionKey: string): Promise<void> {
+    await this.dropSession(sessionKey, this.sessions.get(sessionKey));
+  }
+
+  private async getOrCreateSession(
+    sessionKey: string,
+    system: string,
+    history: ChatMessage[],
+    maxOutputTokens?: number,
+    sampler?: SamplerParams,
+  ): Promise<ConversationSession> {
+    const existing = this.sessions.get(sessionKey);
+    if (existing && existing.system === system) return existing;
+    // First message in the session, or the stable system prompt changed.
+    await this.dropSession(sessionKey, existing);
+    const conversation = await this.createConversation(system, history, maxOutputTokens, sampler);
+    const session: ConversationSession = { conversation, system, turns: [...history] };
+    this.sessions.set(sessionKey, session);
+    return session;
+  }
+
+  /**
+   * Keeps a live conversation bounded: once it grows too long, rebuild it from
+   * the most recent turns. Compaction is amortized (a few turns out of many),
+   * so the KV cache is still reused for the vast majority of turns.
+   */
+  private async compactSession(
+    sessionKey: string,
+    session: ConversationSession,
+    maxOutputTokens?: number,
+    sampler?: SamplerParams,
+  ): Promise<void> {
+    if (session.turns.length <= SESSION_MAX_TURNS) return;
+    const keep = session.turns.slice(-SESSION_KEEP_TURNS);
+    await this.dropSession(sessionKey, session);
+    const conversation = await this.createConversation(
+      session.system,
+      keep,
+      maxOutputTokens,
+      sampler,
+    );
+    this.sessions.set(sessionKey, { conversation, system: session.system, turns: keep });
+  }
+
+  private async dropSession(sessionKey: string, session?: ConversationSession): Promise<void> {
+    if (this.sessions.get(sessionKey) === session) this.sessions.delete(sessionKey);
+    if (session) {
+      try {
+        await session.conversation.delete();
+      } catch {
+        /* best effort */
+      }
+    }
+  }
+
   /** One full generation attempt (fresh conversation per call, like the old stateless API). */
   private async runGeneration(
     system: string,
@@ -324,39 +524,57 @@ export class LlmService {
     const conversation = await this.createConversation(system, history, maxOutputTokens, sampler);
     try {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-
-      const stream = conversation.sendMessageStreaming(userMsg);
-      const reader = stream.getReader();
-
-      let full = '';
-
-      const onAbort = () => {
-        // Cancelling the stream also cancels the underlying generation.
-        void reader.cancel().catch(() => undefined);
-      };
-      signal?.addEventListener('abort', onAbort, { once: true });
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-          if (done) break;
-          const text = extractMessageText(value);
-          if (text) {
-            emitted.value = true;
-            full += text;
-            onToken(text, false, full);
-          }
-        }
-      } finally {
-        signal?.removeEventListener('abort', onAbort);
-      }
-
-      onToken('', true, full);
-      return full;
+      return await this.streamConversation(conversation, userMsg, onToken, signal, emitted);
     } finally {
       void conversation.delete().catch(() => undefined);
     }
+  }
+
+  /**
+   * Streams one user turn from a live conversation. On abort it calls the
+   * conversation's native `cancel()` so the underlying WebGPU/WASM generation
+   * is actually stopped (reader.cancel() alone only tears down the JS stream).
+   */
+  private async streamConversation(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    conversation: any,
+    userMsg: string,
+    onToken: (partial: string, done: boolean, full: string) => void,
+    signal: AbortSignal | undefined,
+    emitted?: { value: boolean },
+  ): Promise<string> {
+    const stream = conversation.sendMessageStreaming(userMsg);
+    const reader = stream.getReader();
+    let full = '';
+
+    const onAbort = () => {
+      try {
+        conversation.cancel();
+      } catch {
+        /* best effort */
+      }
+      void reader.cancel().catch(() => undefined);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+        if (done) break;
+        const text = extractMessageText(value);
+        if (text) {
+          if (emitted) emitted.value = true;
+          full += text;
+          onToken(text, false, full);
+        }
+      }
+    } finally {
+      signal?.removeEventListener('abort', onAbort);
+    }
+
+    onToken('', true, full);
+    return full;
   }
 
   private async withRetry(
@@ -426,6 +644,19 @@ export class LlmService {
     this.progress.set({ pct, label });
   }
 
+  /** Drops all live conversations (the engine is about to be replaced). */
+  private async resetSessions(): Promise<void> {
+    const sessions = [...this.sessions.values()];
+    this.sessions.clear();
+    for (const session of sessions) {
+      try {
+        await session.conversation.delete();
+      } catch {
+        /* best effort */
+      }
+    }
+  }
+
   private detectWebGpu(): boolean {
     try {
       return typeof navigator !== 'undefined' && 'gpu' in navigator;
@@ -481,6 +712,7 @@ export class LlmService {
     if (!cached) return false;
 
     this.modelStatus.set('loading');
+    void this.resetSessions();
     this.setProgress(10, 'Found cached model. Initializing LiteRT-LM...');
 
     try {

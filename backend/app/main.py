@@ -40,6 +40,9 @@ OFFICE_EXTENSIONS = {".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".odt", 
 TEXT_EXTENSIONS = {".txt", ".md", ".markdown", ".csv", ".json", ".xml", ".html", ".htm", ".log"}
 SUPPORTED = OCR_EXTENSIONS | OFFICE_EXTENSIONS | TEXT_EXTENSIONS
 
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+DEMO_DIR = REPO_ROOT / "demo-input"
+
 app = FastAPI(title=APP_NAME, version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
@@ -385,6 +388,72 @@ def health():
         "diagram_server_url": DIAGRAM_SERVER_URL,
         "diagram_model": DIAGRAM_MODEL,
         "libreoffice_available": bool(shutil.which("libreoffice") or shutil.which("soffice")),
+    }
+
+
+@app.get("/api/fs/roots")
+def fs_roots():
+    """Posizioni rapide per il file browser del frontend (solo lettura, locale)."""
+    home = Path.home().resolve()
+
+    def _dir(p: Path) -> str:
+        try:
+            r = p.expanduser().resolve()
+            return str(r) if r.is_dir() else ""
+        except Exception:
+            return ""
+
+    return {
+        "home": str(home),
+        "demo": str(DEMO_DIR.resolve()) if DEMO_DIR.is_dir() else "",
+        "desktop": _dir(home / "Desktop"),
+        "documents": _dir(home / "Documents"),
+        "downloads": _dir(home / "Downloads"),
+    }
+
+
+@app.get("/api/fs/browse")
+def fs_browse(path: str = ""):
+    """Elenca le sottocartelle (e i file supportati) di una directory, per il picker.
+
+    Solo lettura e solo su loopback: non esporre questa API pubblicamente.
+    """
+    if not path:
+        path = str(Path.home())
+    try:
+        root = Path(path).expanduser().resolve()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Percorso non valido.")
+    if not root.is_dir():
+        raise HTTPException(status_code=404, detail="Directory non trovata.")
+
+    dirs: list[str] = []
+    files: list[str] = []
+    try:
+        entries = sorted(root.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="Accesso negato alla directory.")
+
+    for entry in entries:
+        try:
+            if entry.name.startswith("."):
+                continue
+            if entry.is_dir():
+                dirs.append(str(entry))
+            elif entry.is_file() and entry.suffix.lower() in SUPPORTED:
+                files.append(str(entry))
+        except OSError:
+            continue
+
+    dirs = dirs[:500]
+    files = files[:500]
+    return {
+        "path": str(root),
+        "parent": str(root.parent) if root.parent != root else "",
+        "home": str(Path.home().resolve()),
+        "demo": str(DEMO_DIR.resolve()) if DEMO_DIR.is_dir() else "",
+        "dirs": dirs,
+        "files": files,
     }
 
 

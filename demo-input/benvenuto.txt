@@ -1,0 +1,4 @@
+Benvenuto nella cartella demo di INES Document Studio!
+
+Questo file viene convertito direttamente in Markdown dal backend locale.
+Nessun dato lascia il tuo computer: tutto avviene in Edge AI.

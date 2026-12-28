@@ -22,12 +22,14 @@ describe('Tab hubs — tool definitions & switching', () => {
     expect(c.active()).toBe('brief');
   });
 
-  it('Knowledge: brain + project, default brain', () => {
+  it('Knowledge: brain + project + graph, default brain', () => {
     const c = TestBed.runInInjectionContext(() => new KnowledgeTabComponent());
-    expect(c.tools.map((t) => t.id)).toEqual(['brain', 'project']);
+    expect(c.tools.map((t) => t.id)).toEqual(['brain', 'project', 'graph']);
     expect(c.active()).toBe('brain');
     c.active.set('project');
     expect(c.active()).toBe('project');
+    c.active.set('graph');
+    expect(c.active()).toBe('graph');
   });
 
   it('Code: coding + dev-agent + agents, default coding', () => {

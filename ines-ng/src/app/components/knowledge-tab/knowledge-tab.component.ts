@@ -2,9 +2,10 @@ import { Component, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { BrainTabComponent } from '../brain-tab/brain-tab.component';
 import { ProjectTabComponent } from '../project-tab/project-tab.component';
+import { KnowledgeGraphTabComponent } from '../knowledge-graph-tab/knowledge-graph-tab.component';
 import { I18nService } from '../../core/services/i18n.service';
 
-type KnowledgeTool = 'brain' | 'project';
+type KnowledgeTool = 'brain' | 'project' | 'graph';
 const ACTIVE_TOOL_KEY = 'ines_knowledge_tool';
 
 interface KnowledgeToolDef {
@@ -19,7 +20,7 @@ interface KnowledgeToolDef {
 @Component({
   selector: 'app-knowledge-tab',
   standalone: true,
-  imports: [MatIconModule, BrainTabComponent, ProjectTabComponent],
+  imports: [MatIconModule, BrainTabComponent, ProjectTabComponent, KnowledgeGraphTabComponent],
   templateUrl: './knowledge-tab.component.html',
   host: { class: 'flex flex-1 overflow-hidden min-w-0' },
 })
@@ -43,6 +44,14 @@ export class KnowledgeTabComponent {
       color: 'text-amber-400',
       hex: '#fbbf24',
     },
+    {
+      id: 'graph',
+      icon: 'account_tree',
+      label: 'Graph',
+      labelIt: 'Grafo',
+      color: 'text-emerald-400',
+      hex: '#34d399',
+    },
   ];
 
   readonly active = signal<KnowledgeTool>(this.restoreTool());
@@ -63,7 +72,7 @@ export class KnowledgeTabComponent {
   private restoreTool(): KnowledgeTool {
     try {
       const v = sessionStorage.getItem(ACTIVE_TOOL_KEY);
-      if (v === 'brain' || v === 'project') return v;
+      if (v === 'brain' || v === 'project' || v === 'graph') return v;
     } catch {
       /* best effort */
     }

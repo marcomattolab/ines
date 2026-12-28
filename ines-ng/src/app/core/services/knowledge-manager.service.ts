@@ -5,6 +5,7 @@ import {
   BaseChunk,
   RagResult,
 } from './base-indexed-db.service';
+import { buildDocumentGraph, DocumentGraphData } from './knowledge-graph';
 
 export interface KnowledgeDocument extends BaseDocument {
   tags: string[];
@@ -32,6 +33,7 @@ const DB_NAME = 'InesKnowledgeDB';
 const DB_VERSION = 1;
 const QA_STORE = 'qas';
 const GRAPH_STORE = 'graph';
+const GRAPH_KEY = 'current';
 
 @Injectable({ providedIn: 'root' })
 export class KnowledgeManagerService extends BaseIndexedDbService<
@@ -229,5 +231,49 @@ export class KnowledgeManagerService extends BaseIndexedDbService<
 
     await this.loadDocuments();
     return { docsAdded, chunksAdded, qasAdded, duplicates };
+  }
+
+  // ── Knowledge graph ──
+
+  /** Rebuilds the document graph from chunks and persists it in IndexedDB. */
+  async buildGraph(): Promise<DocumentGraphData> {
+    await this.initEmbeddings(); // best-effort: backfill chunk embeddings if needed
+    const docs = await this.getAllFromStore<KnowledgeDocument>(this.documentStore);
+    const chunks = await this.getAllFromStore<KnowledgeChunk>(this.chunkStore);
+    const graph = buildDocumentGraph(
+      docs.map((d) => ({ id: d.id, name: d.name })),
+      chunks.map((c) => ({ docId: c.docId, keywords: c.keywords ?? [], embedding: c.embedding })),
+    );
+    await this.putInStore(GRAPH_STORE, { id: GRAPH_KEY, ...graph, builtAt: Date.now() });
+    return graph;
+  }
+
+  /** Returns the persisted graph, or null if it has never been built. */
+  async getGraph(): Promise<DocumentGraphData | null> {
+    const all = await this.getAllFromStore<DocumentGraphData & { id: string; builtAt?: number }>(
+      GRAPH_STORE,
+    );
+    const g = all.find((x) => x.id === GRAPH_KEY);
+    if (!g) return null;
+    return { nodes: g.nodes ?? [], edges: g.edges ?? [] };
+  }
+
+  /** Documents linked to the given one, ordered by edge weight. */
+  async relatedDocuments(
+    docId: string,
+    topK = 5,
+  ): Promise<{ id: string; name: string; weight: number }[]> {
+    const graph = await this.getGraph();
+    if (!graph) return [];
+    const docs = await this.getAllFromStore<KnowledgeDocument>(this.documentStore);
+    const nameById = new Map(docs.map((d) => [d.id, d.name]));
+    return graph.edges
+      .filter((e) => e.source === docId || e.target === docId)
+      .map((e) => {
+        const other = e.source === docId ? e.target : e.source;
+        return { id: other, name: nameById.get(other) ?? other, weight: e.weight };
+      })
+      .sort((a, b) => b.weight - a.weight)
+      .slice(0, topK);
   }
 }

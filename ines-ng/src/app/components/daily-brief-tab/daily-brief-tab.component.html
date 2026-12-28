@@ -1,0 +1,65 @@
+<div class="flex flex-col flex-1 overflow-hidden h-full">
+  <div class="panel-header">
+    <div class="flex items-center gap-3">
+      <mat-icon class="text-amber-400 scale-110">wb_sunny</mat-icon>
+      <div>
+        <div class="panel-title text-white">Daily Brief</div>
+        <div class="panel-desc text-zinc-400">
+          Briefing personale on-device: attività, note recenti e promemoria
+        </div>
+      </div>
+    </div>
+    <app-button variant="primary" size="sm" [disabled]="generating()" (onClick)="generate()">
+      <mat-icon
+        [fontIcon]="generating() ? 'hourglass_empty' : 'auto_awesome'"
+        [class.animate-spin]="generating()"
+        class="text-sm w-3.5 h-3.5"
+      ></mat-icon>
+      {{ generating() ? 'Generazione…' : 'Genera briefing' }}
+    </app-button>
+  </div>
+
+  <div class="flex-1 overflow-y-auto p-5">
+    @if (error()) {
+      <div class="brief-error">
+        <mat-icon class="text-accent-rose text-base w-4 h-4">error</mat-icon>
+        <span>{{ error() }}</span>
+      </div>
+    }
+
+    @if (!llm.isReady() && !result()) {
+      <div class="brief-empty">
+        <mat-icon class="text-amber-400" style="font-size: 40px; width: 40px; height: 40px"
+          >wb_sunny</mat-icon
+        >
+        <h3 class="text-base font-bold font-[var(--font-ui)] text-[var(--text-0)] m-0">
+          Il tuo briefing giornaliero
+        </h3>
+        <p class="text-sm text-[var(--text-2)] m-0 max-w-md text-center leading-relaxed">
+          INES raccoglie le tue attività aperte, le note recenti e i promemoria e li riassume in un
+          breve piano per la giornata — tutto in locale, senza cloud.
+        </p>
+        @if (llm.modelStatus() === 'loading') {
+          <p class="text-[11px] text-amber-400 m-0">Caricamento del modello…</p>
+        } @else {
+          <p class="text-[11px] text-amber-400 m-0">
+            Carica il modello LLM per generare il briefing.
+          </p>
+        }
+      </div>
+    }
+
+    @if (generating() && !result()) {
+      <div class="brief-empty">
+        <div class="brief-spinner"></div>
+        <p class="text-sm text-[var(--text-2)] m-0">Preparo il tuo briefing…</p>
+      </div>
+    }
+
+    @if (result()) {
+      <div class="max-w-3xl mx-auto">
+        <app-message-bubble role="ai" [text]="result()" />
+      </div>
+    }
+  </div>
+</div>

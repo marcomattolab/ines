@@ -1,0 +1,136 @@
+<div class="flex flex-col flex-1 overflow-hidden h-full">
+  <div class="panel-header">
+    <div class="flex items-center gap-3">
+      <mat-icon class="text-accent-green scale-110">account_tree</mat-icon>
+      <div>
+        <div class="panel-title text-white">Knowledge Graph</div>
+        <div class="panel-desc text-zinc-400">
+          Documenti collegati per similarità semantica e parole chiave (locale)
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="text-[10px] font-mono text-[var(--text-2)]">{{ docCount() }} documenti</span>
+      <app-button
+        variant="secondary"
+        size="sm"
+        [disabled]="loading()"
+        (onClick)="rebuild()"
+        title="Ricalcola i collegamenti"
+      >
+        <mat-icon
+          [fontIcon]="loading() ? 'hourglass_empty' : 'refresh'"
+          [class.animate-spin]="loading()"
+          class="text-sm w-3.5 h-3.5"
+        ></mat-icon>
+        Ricalcola
+      </app-button>
+    </div>
+  </div>
+
+  <div class="flex-1 flex overflow-hidden min-h-0">
+    <!-- Graph canvas -->
+    <div class="flex-1 min-w-0 overflow-auto p-3">
+      @if (error()) {
+        <div class="kg-error">
+          <mat-icon class="text-accent-rose text-base w-4 h-4">error</mat-icon>
+          <span>{{ error() }}</span>
+        </div>
+      }
+
+      @if (loading() && !graph()) {
+        <div class="kg-empty">
+          <div class="kg-spinner"></div>
+          <p class="text-sm text-[var(--text-2)] m-0">Costruisco il grafo…</p>
+        </div>
+      } @else if (graph(); as g) {
+        @if (g.nodes.length === 0) {
+          <div class="kg-empty">
+            <mat-icon class="text-accent-green" style="font-size: 40px; width: 40px; height: 40px"
+              >account_tree</mat-icon
+            >
+            <h3 class="text-base font-bold font-[var(--font-ui)] text-[var(--text-0)] m-0">
+              Nessun documento ancora
+            </h3>
+            <p class="text-sm text-[var(--text-2)] m-0 max-w-sm text-center leading-relaxed">
+              Carica dei documenti nel tab Knowledge (Second Brain o Project): il grafo dei
+              collegamenti comparirà qui.
+            </p>
+          </div>
+        } @else {
+          <svg class="kg-svg" viewBox="0 0 900 560" preserveAspectRatio="xMidYMid meet">
+            @for (e of g.edges; track e.source + '-' + e.target) {
+              @let a = positions().get(e.source);
+              @let b = positions().get(e.target);
+              @if (a && b) {
+                <line
+                  class="kg-edge"
+                  [attr.x1]="a.x"
+                  [attr.y1]="a.y"
+                  [attr.x2]="b.x"
+                  [attr.y2]="b.y"
+                  [attr.stroke-opacity]="0.15 + e.weight * 0.6"
+                  [attr.stroke-width]="0.6 + e.weight * 3"
+                />
+              }
+            }
+            @for (n of g.nodes; track n.id) {
+              @let p = positions().get(n.id);
+              @if (p) {
+                <g
+                  class="kg-node"
+                  [class.kg-node-selected]="selectedId() === n.id"
+                  (click)="select(n.id)"
+                  role="button"
+                  [attr.aria-label]="n.name"
+                >
+                  <circle
+                    [attr.cx]="p.x"
+                    [attr.cy]="p.y"
+                    [attr.r]="nodeRadius(n.chunks)"
+                    class="kg-circle"
+                  />
+                  <text class="kg-label" [attr.x]="p.x" [attr.y]="p.y + 4" text-anchor="middle">
+                    {{ n.name }}
+                  </text>
+                </g>
+              }
+            }
+          </svg>
+          <p class="kg-hint">Clicca un nodo per vedere i documenti collegati.</p>
+        }
+      }
+    </div>
+
+    <!-- Related documents side panel -->
+    @if (selectedId(); as sel) {
+      <aside class="kg-side">
+        <div class="kg-side-head">
+          <h3 class="text-sm font-bold font-[var(--font-ui)] text-[var(--text-0)] m-0 truncate">
+            {{ nodeName(sel) }}
+          </h3>
+          <button
+            type="button"
+            class="kg-close"
+            (click)="selectedId.set(null); related.set([])"
+            title="Chiudi"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="kg-side-body">
+          @if (related().length === 0) {
+            <p class="text-xs text-[var(--text-2)] m-0">Nessun collegamento rilevato.</p>
+          } @else {
+            @for (r of related(); track r.id) {
+              <button type="button" class="kg-related" (click)="select(r.id)">
+                <span class="kg-related-name">{{ r.name }}</span>
+                <span class="kg-related-weight">{{ (r.weight * 100).toFixed(0) }}%</span>
+              </button>
+            }
+          }
+        </div>
+      </aside>
+    }
+  </div>
+</div>

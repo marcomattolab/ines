@@ -12,7 +12,7 @@ Each hub groups related tools with an internal navigation bar (chips), keeping t
 
 | # | Tab             | Category    | Tools inside                                                                                       |
 | - | --------------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| 1 | **Assistant**   | Productivity | Chat (streaming, RAG) · Voice (wake word "Hey Ines", speech recognition & TTS)                     |
+| 1 | **Assistant**   | Productivity | Chat (streaming, RAG) · Voice (wake word "Hey Ines", speech recognition & TTS) · Daily Brief (proactive on-device summary) |
 | 2 | **Knowledge**   | Productivity | Second Brain (notes, semantic memory, folders) · Project (documents workspace)                     |
 | 3 | **Todo**        | Productivity | Task manager with 20-level undo, priorities, categories & reminders                                |
 | 4 | **Meeting**     | Productivity | Real-time speech-to-text recorder with automated action items & minutes                            |
@@ -56,6 +56,7 @@ ines-ng/src/app/
 │   ├── captioning.worker.ts       # Transformers.js background image captioning worker
 │   ├── reminder.service.ts        # Reminder scheduling with persisted timers
 │   ├── reminder-parse.ts          # Natural-language reminder time parsing
+│   ├── daily-brief.service.ts     # Proactive daily brief: tasks + notes + reminders → local LLM
 │   ├── todo.service.ts            # Daily planner store with 20-level undo stack
 │   ├── settings.service.ts        # User settings: tab ordering, visible tabs, theme, language
 │   ├── storage.service.ts         # Privacy-aware localStorage wrapper
@@ -73,7 +74,8 @@ ines-ng/src/app/
 │   ├── status-bar/                # Model status, WebGPU indicator, memory badge
 │   ├── loader-overlay/            # Drag-and-drop model loader & cache selector
 │   ├── info-modal/                # System information & privacy details
-│   ├── assistant-tab/             # Hub: chat + voice
+│   ├── assistant-tab/             # Hub: chat + voice + daily brief
+│   ├── daily-brief-tab/           # Proactive on-device daily briefing panel
 │   ├── knowledge-tab/             # Hub: brain + project
 │   ├── code-tab/                  # Hub: coding + dev-agent + agents
 │   ├── labs-tab/                  # Hub: 8 vision/gesture experiments

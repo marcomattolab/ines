@@ -12,12 +12,14 @@ import { CodeTabComponent } from './code-tab/code-tab.component';
 import { LabsTabComponent } from './labs-tab/labs-tab.component';
 
 describe('Tab hubs — tool definitions & switching', () => {
-  it('Assistant: chat + voice, default chat', () => {
+  it('Assistant: chat + voice + brief, default chat', () => {
     const c = TestBed.runInInjectionContext(() => new AssistantTabComponent());
-    expect(c.tools.map((t) => t.id)).toEqual(['chat', 'voice']);
+    expect(c.tools.map((t) => t.id)).toEqual(['chat', 'voice', 'brief']);
     expect(c.active()).toBe('chat');
     c.active.set('voice');
     expect(c.active()).toBe('voice');
+    c.active.set('brief');
+    expect(c.active()).toBe('brief');
   });
 
   it('Knowledge: brain + project, default brain', () => {

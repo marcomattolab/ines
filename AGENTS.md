@@ -33,7 +33,7 @@ No ESLint, no typecheck script — only Prettier for code style.
 - **Entry**: `src/main.ts` → `bootstrapApplication(AppComponent, appConfig)`
 - **LLM**: `LlmService` wraps a single shared `LlmInference` instance (MediaPipe CDN import at runtime via `new Function`). Model passed as `ArrayBuffer` via `modelAssetBuffer`, never as blob URL.
 - **Prompt format**: Gemma instruct format (`<start_of_turn>user\n[SYSTEM]: ...\n[USER]: ...<end_of_turn>\n<start_of_turn>model\n`), built by `LlmService.buildPrompt()`.
-- **RAG**: `KnowledgeManagerService`/`ProjectService` (both extend `BaseIndexedDbService`) with `TextProcessingService` for PDF (pdfjs-dist), DOCX (Mammoth), PPTX (JSZip), HTML, TXT, and MD. Uses keyword scoring, not vector embeddings.
+- **RAG**: `KnowledgeManagerService`/`ProjectService` (both extend `BaseIndexedDbService`) with `TextProcessingService` for PDF (pdfjs-dist), DOCX (Mammoth), PPTX (JSZip), HTML, TXT, and MD. Hybrid retrieval: semantic (EmbeddingGemma 2 vectors via `EmbeddingService`) with keyword (BM25) fallback.
 - **Todo persistence**: `localStorage` via `effect()` in `TodoService`.
 - **Service worker**: production only (`isDevMode()` guard), registered in `appConfig`.
 - **Model caching**: IndexedDB (`InesModelCacheDB` DB, `models` store, `cached_model` key) + `sessionStorage` flag.
@@ -61,5 +61,5 @@ No ESLint, no typecheck script — only Prettier for code style.
 ## What this project does not have
 
 - No CI/CD, no pre-commit hooks, no git workflow automation.
-- No vector DB or embedding models — RAG uses simple word-match scoring.
+- No standalone vector DB — embeddings are stored in IndexedDB (EmbeddingGemma 2, on-device CPU) and RAG falls back to BM25 keyword scoring when the embedder is unavailable.
 - No authentication, no backend, no analytics/telemetry.

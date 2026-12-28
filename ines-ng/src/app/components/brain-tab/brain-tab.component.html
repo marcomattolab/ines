@@ -245,6 +245,14 @@
         <div class="flex flex-col items-end gap-1.5 shrink-0">
           <div class="flex items-center gap-1">
             <button
+              class="text-[var(--text-2)] hover:text-accent-purple transition-colors"
+              [class.text-accent-purple]="relatedNoteId() === note.id"
+              (click)="relatedNoteId.set(relatedNoteId() === note.id ? null : note.id)"
+              title="Related notes"
+            >
+              <mat-icon fontIcon="hub" class="text-sm w-4 h-4"></mat-icon>
+            </button>
+            <button
               class="text-[var(--text-2)] hover:text-accent-blue transition-colors"
               (click)="movingNoteId.set(movingNoteId() === note.id ? null : note.id)"
               title="Move"
@@ -275,6 +283,32 @@
             <option [value]="f">{{ f }}</option>
           }
         </select>
+      }
+      @if (relatedNoteId() === note.id) {
+        <div class="ml-1 pl-3 border-l-2 border-accent-purple/40 flex flex-col gap-1.5">
+          <div class="text-[10px] font-mono uppercase tracking-wider text-accent-purple">
+            Related notes
+          </div>
+          @if (relatedFor(note.id).length === 0) {
+            <p class="text-[11px] text-[var(--text-2)] m-0">
+              No related notes yet — wait for the semantic index to finish loading.
+            </p>
+          } @else {
+            @for (rel of relatedFor(note.id); track rel.id) {
+              <div
+                class="flex items-start gap-2 bg-[var(--bg-1)] border border-[var(--border)] rounded-lg px-3 py-2"
+              >
+                <mat-icon
+                  fontIcon="hub"
+                  class="text-accent-purple text-[13px] w-4 h-4 shrink-0 mt-0.5"
+                ></mat-icon>
+                <p class="text-xs text-[var(--text-1)] whitespace-pre-wrap break-words m-0">
+                  {{ rel.text }}
+                </p>
+              </div>
+            }
+          }
+        </div>
       }
     }
 

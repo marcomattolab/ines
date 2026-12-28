@@ -43,6 +43,7 @@ export class BrainTabComponent implements OnDestroy, OnInit {
   readonly newFolderName = signal('');
   readonly movingNoteId = signal<string | null>(null);
   readonly movingDocId = signal<string | null>(null);
+  readonly relatedNoteId = signal<string | null>(null);
   readonly renaming = signal(false);
   readonly renameName = signal('');
   readonly showDeleteFolderConfirm = signal(false);
@@ -173,6 +174,11 @@ export class BrainTabComponent implements OnDestroy, OnInit {
     this.brain.moveNote(id, folder);
     this.movingNoteId.set(null);
     this.toast.success('Note moved');
+  }
+
+  /** Notes semantically related to a given note (local semantic auto-linking). */
+  relatedFor(noteId: string): BrainNote[] {
+    return this.brain.relatedNotes(noteId, 4);
   }
 
   moveDoc(id: string, folder: string) {

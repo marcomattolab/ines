@@ -10,6 +10,7 @@ import {
   tokenize,
   searchNotes,
   rankByEmbedding,
+  relatedNotesFor,
   BrainNote,
 } from './second-brain.service';
 
@@ -110,5 +111,69 @@ describe('SecondBrainService — rankByEmbedding (semantic)', () => {
   it('excludes notes without embeddings', () => {
     const result = rankByEmbedding(notes, [0, 1, 0]);
     expect(result.map((n) => n.id)).toEqual(['b']);
+  });
+});
+
+describe('SecondBrainService — relatedNotesFor (semantic auto-linking)', () => {
+  const anchor: BrainNote = {
+    id: 'anchor',
+    text: 'project roadmap',
+    tags: [],
+    source: 'typed',
+    date: 1,
+    pinned: false,
+    kind: 'note',
+    folder: 'Inbox',
+    embedding: [1, 0, 0],
+  };
+  const notes: BrainNote[] = [
+    anchor,
+    {
+      id: 'close',
+      text: 'project milestones',
+      tags: [],
+      source: 'typed',
+      date: 1,
+      pinned: false,
+      kind: 'note',
+      folder: 'Inbox',
+      embedding: [0.9, 0.1, 0],
+    },
+    {
+      id: 'far',
+      text: 'buy groceries',
+      tags: [],
+      source: 'typed',
+      date: 1,
+      pinned: false,
+      kind: 'note',
+      folder: 'Inbox',
+      embedding: [0, 1, 0],
+    },
+    {
+      id: 'noembed',
+      text: 'note without embedding',
+      tags: [],
+      source: 'typed',
+      date: 1,
+      pinned: false,
+      kind: 'note',
+      folder: 'Inbox',
+    },
+  ];
+
+  it('returns the most similar notes, excluding the anchor itself', () => {
+    const result = relatedNotesFor(anchor, notes);
+    expect(result.map((n) => n.id)).toEqual(['close']);
+  });
+
+  it('returns [] when the anchor has no embedding', () => {
+    const result = relatedNotesFor(notes[3], notes);
+    expect(result).toEqual([]);
+  });
+
+  it('respects topK', () => {
+    const result = relatedNotesFor(anchor, notes, 0);
+    expect(result).toEqual([]);
   });
 });

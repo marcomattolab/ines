@@ -211,6 +211,18 @@ export function rankByEmbedding(notes: BrainNote[], queryEmbedding: number[]): B
     .map((x) => x.n);
 }
 
+/**
+ * Notes most semantically related to a given note (excluding the note itself).
+ * Uses the note's own embedding as the query, so no model call is needed once
+ * embeddings are stored — a local, on-device "auto-linking" of ideas.
+ */
+export function relatedNotesFor(anchor: BrainNote, notes: BrainNote[], topK = 4): BrainNote[] {
+  if (!anchor?.embedding) return [];
+  return rankByEmbedding(notes, anchor.embedding)
+    .filter((n) => n.id !== anchor.id)
+    .slice(0, topK);
+}
+
 export function searchNotes(notes: BrainNote[], query: string): BrainNote[] {
   const q = query.trim();
   if (!q) return notes;
@@ -406,6 +418,16 @@ export class SecondBrainService {
     if (!queryEmbedding) return this.search(query);
     const ranked = rankByEmbedding(this.notes(), queryEmbedding);
     return ranked.length ? ranked : this.search(query);
+  }
+
+  /**
+   * Notes semantically related to the given note (synchronous — uses stored
+   * embeddings, no model call). Returns [] when the note has no embedding yet.
+   */
+  relatedNotes(noteId: string, topK = 4): BrainNote[] {
+    const anchor = this.notes().find((n) => n.id === noteId);
+    if (!anchor) return [];
+    return relatedNotesFor(anchor, this.notes(), topK);
   }
 
   /** Loads the embedder in the background and backfills missing note embeddings. */

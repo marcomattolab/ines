@@ -79,7 +79,7 @@ ines-ng/src/app/
 │   ├── labs-tab/                  # Hub: 8 vision/gesture experiments
 │   ├── chat-tab/                  # Multi-turn conversational chat
 │   ├── voice-tab/                 # Voice assistant panel
-│   ├── brain-tab/                 # Second Brain folder explorer & notes
+│   ├── brain-tab/                 # Second Brain folder explorer, notes & semantic related-notes
 │   ├── project-tab/               # Workspace project file manager
 │   ├── coding-tab/                # Code playground & generator
 │   ├── dev-agent-tab/             # Autonomous coding agent & diff viewer

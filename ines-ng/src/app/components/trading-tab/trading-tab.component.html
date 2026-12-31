@@ -1,0 +1,627 @@
+<div class="flex flex-col flex-1 overflow-hidden h-full min-w-0">
+  <div class="panel-header">
+    <div class="flex items-center gap-3 min-w-0">
+      <mat-icon class="text-[var(--accent-green)] scale-110">candlestick_chart</mat-icon>
+      <div class="min-w-0">
+        <div class="panel-title text-[var(--text-0)]">Trading Session</div>
+        <div class="panel-desc">
+          Paper trading · BTC, azioni e investimenti · nessun ordine reale
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap justify-end">
+      <span class="tr-badge" [class.live]="market.btcLive()">
+        <span class="tr-badge-dot"></span>
+        {{ market.btcLive() ? 'BTC live · Binance' : 'Mercato simulato' }}
+      </span>
+      <app-button
+        variant="secondary"
+        size="sm"
+        [disabled]="aiGenerating()"
+        (onClick)="analyzeSession()"
+      >
+        <mat-icon
+          [fontIcon]="aiGenerating() ? 'hourglass_empty' : 'auto_awesome'"
+          [class.animate-spin]="aiGenerating()"
+          class="text-sm w-3.5 h-3.5"
+        ></mat-icon>
+        {{ aiGenerating() ? 'Analisi…' : 'Analisi AI' }}
+      </app-button>
+      <app-button
+        variant="ghost"
+        size="sm"
+        title="Azzera la sessione di paper trading"
+        (onClick)="showResetConfirm.set(true)"
+      >
+        <mat-icon fontIcon="restart_alt" class="text-sm w-3.5 h-3.5"></mat-icon>
+        Reset
+      </app-button>
+    </div>
+  </div>
+
+  <div class="flex-1 overflow-y-auto p-4 lg:p-5 flex flex-col gap-4">
+    <!-- KPI strip -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="tr-stat">
+        <span class="tr-stat-label">Equity totale</span>
+        <span class="tr-stat-value">{{ fmtUsd(metrics().equity) }}</span>
+        <span
+          class="tr-stat-sub"
+          [class.up]="metrics().totalPnl >= 0"
+          [class.down]="metrics().totalPnl < 0"
+        >
+          {{ fmtSignedUsd(metrics().totalPnl) }} ({{ fmtPct(metrics().totalPnlPct) }})
+        </span>
+      </div>
+      <div class="tr-stat">
+        <span class="tr-stat-label">Liquidità</span>
+        <span class="tr-stat-value">{{ fmtUsd(metrics().cash) }}</span>
+        <span class="tr-stat-sub muted">Disponibile per nuovi ordini</span>
+      </div>
+      <div class="tr-stat">
+        <span class="tr-stat-label">Investito</span>
+        <span class="tr-stat-value">{{ fmtUsd(metrics().invested) }}</span>
+        <span class="tr-stat-sub muted">{{ metrics().positions.length }} posizioni aperte</span>
+      </div>
+      <div class="tr-stat">
+        <span class="tr-stat-label">P&amp;L totale</span>
+        <span
+          class="tr-stat-value"
+          [class.up]="metrics().totalPnl >= 0"
+          [class.down]="metrics().totalPnl < 0"
+        >
+          {{ fmtSignedUsd(metrics().totalPnl) }}
+        </span>
+        <span class="tr-stat-sub muted">
+          Realizzato {{ fmtSignedUsd(metrics().realizedPnl) }} · Non real.
+          {{ fmtSignedUsd(metrics().unrealizedPnl) }}
+        </span>
+      </div>
+      <div class="tr-stat">
+        <span class="tr-stat-label">P&amp;L giornaliero</span>
+        <span
+          class="tr-stat-value"
+          [class.up]="metrics().dayPnl >= 0"
+          [class.down]="metrics().dayPnl < 0"
+        >
+          {{ fmtSignedUsd(metrics().dayPnl) }}
+        </span>
+        <span
+          class="tr-stat-sub"
+          [class.up]="metrics().dayPnl >= 0"
+          [class.down]="metrics().dayPnl < 0"
+        >
+          {{ fmtPct(metrics().dayPnlPct) }} nella sessione
+        </span>
+      </div>
+    </div>
+
+    <div
+      class="grid grid-cols-1 lg:grid-cols-[minmax(230px,250px)_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_330px] gap-4 items-start"
+    >
+      <!-- Watchlist -->
+      <div class="tr-card min-w-0">
+        <div class="tr-card-head">
+          <span class="tr-card-title">
+            <mat-icon fontIcon="monitoring" class="tr-card-icon"></mat-icon>
+            Mercato
+          </span>
+          <span class="tr-count">{{ assetRows().length }}</span>
+        </div>
+        <div class="tr-filter-row">
+          @for (tab of categoryTabs; track tab.id) {
+            <button
+              type="button"
+              class="tr-chip"
+              [class.active]="filter() === tab.id"
+              (click)="filter.set(tab.id)"
+            >
+              {{ tab.label }}
+            </button>
+          }
+        </div>
+        <div class="tr-asset-list">
+          @for (row of assetRows(); track row.def.symbol) {
+            <button
+              type="button"
+              class="tr-asset-row"
+              [class.active]="selected() === row.def.symbol"
+              (click)="selectAsset(row.def.symbol)"
+            >
+              <span class="tr-monogram" [style.--mono-color]="row.def.color">
+                {{ row.def.symbol.slice(0, 1) }}
+              </span>
+              <span class="flex flex-col min-w-0 flex-1">
+                <span class="tr-symbol-line">
+                  {{ row.def.symbol }}
+                  @if (row.qty > 0) {
+                    <span class="tr-held-dot" title="In portafoglio"></span>
+                  }
+                  @if (row.quote?.source === 'live') {
+                    <span class="tr-live-dot" title="Dati live Binance"></span>
+                  }
+                </span>
+                <span class="tr-name">{{ row.def.name }}</span>
+              </span>
+              <svg
+                class="tr-spark"
+                viewBox="0 0 64 22"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  [attr.d]="row.spark"
+                  fill="none"
+                  [attr.stroke]="row.up ? 'var(--accent-green)' : 'var(--accent-rose)'"
+                  stroke-width="1.5"
+                  stroke-linejoin="round"
+                  stroke-linecap="round"
+                  vector-effect="non-scaling-stroke"
+                />
+              </svg>
+              <span class="flex flex-col items-end shrink-0">
+                <span class="tr-price">{{ fmtPrice(row.price) }}</span>
+                <span class="tr-change" [class.up]="row.up" [class.down]="!row.up">
+                  {{ fmtPct(row.change) }}
+                </span>
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Chart + order ticket + AI -->
+      <div class="flex flex-col gap-4 min-w-0">
+        <div class="tr-card min-w-0">
+          <div class="tr-detail-head">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="tr-monogram lg" [style.--mono-color]="selectedDef().color">
+                {{ selectedDef().symbol.slice(0, 1) }}
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="tr-detail-symbol">{{ selectedDef().symbol }}</span>
+                  <span class="tr-tag">{{ categoryLabel(selectedDef().category) }}</span>
+                  <span class="tr-tag" [class.live]="selectedQuote()?.source === 'live'">
+                    {{ selectedQuote()?.source === 'live' ? 'Live · Binance' : 'Simulato' }}
+                  </span>
+                </div>
+                <div class="tr-detail-name">{{ selectedDef().name }}</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="tr-detail-price">{{ fmtUsd(selectedQuote()?.price ?? 0) }}</div>
+              <div
+                class="tr-change"
+                [class.up]="selectedChange() >= 0"
+                [class.down]="selectedChange() < 0"
+              >
+                {{ fmtPct(selectedChange()) }}
+              </div>
+            </div>
+          </div>
+
+          <div class="tr-chart-wrap">
+            <svg
+              class="tr-chart"
+              viewBox="0 0 300 110"
+              preserveAspectRatio="none"
+              role="img"
+              [attr.aria-label]="'Grafico prezzo ' + selectedDef().name"
+            >
+              <defs>
+                <linearGradient id="trAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop
+                    offset="0%"
+                    [attr.stop-color]="chart().up ? 'var(--accent-green)' : 'var(--accent-rose)'"
+                    stop-opacity="0.34"
+                  />
+                  <stop
+                    offset="100%"
+                    [attr.stop-color]="chart().up ? 'var(--accent-green)' : 'var(--accent-rose)'"
+                    stop-opacity="0"
+                  />
+                </linearGradient>
+              </defs>
+              <path [attr.d]="chart().area" fill="url(#trAreaGrad)" />
+              <path
+                [attr.d]="chart().line"
+                fill="none"
+                [attr.stroke]="chart().up ? 'var(--accent-green)' : 'var(--accent-rose)'"
+                stroke-width="2"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                vector-effect="non-scaling-stroke"
+              />
+            </svg>
+            <div class="tr-chart-axis">
+              <span>Min {{ fmtUsd(chart().min) }}</span>
+              <span>{{ (selectedQuote()?.history ?? []).length }} punti · aggiornamento 3s</span>
+              <span>Max {{ fmtUsd(chart().max) }}</span>
+            </div>
+          </div>
+
+          @if (selectedPosition(); as pos) {
+            <div class="tr-position-strip">
+              <span>
+                Posizione:
+                <strong>{{ fmtQty(pos.qty) }} {{ selectedDef().symbol }}</strong>
+              </span>
+              <span>Prezzo medio {{ fmtUsd(pos.avgPrice) }}</span>
+              <span [class.up]="posPnl() >= 0" [class.down]="posPnl() < 0">
+                P&amp;L {{ fmtSignedUsd(posPnl()) }} ({{ fmtPct(posPnlPct()) }})
+              </span>
+            </div>
+          }
+        </div>
+
+        <div class="tr-card min-w-0" id="tr-order-ticket">
+          <div class="tr-card-head">
+            <span class="tr-card-title">
+              <mat-icon fontIcon="swap_horiz" class="tr-card-icon"></mat-icon>
+              Ordine
+            </span>
+            <div class="tr-seg">
+              <button
+                type="button"
+                class="tr-seg-btn"
+                [class.active-buy]="side() === 'buy'"
+                (click)="side.set('buy')"
+              >
+                Acquista
+              </button>
+              <button
+                type="button"
+                class="tr-seg-btn"
+                [class.active-sell]="side() === 'sell'"
+                (click)="side.set('sell')"
+              >
+                Vendi
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-3 p-4">
+            <div class="flex items-center gap-2">
+              <div class="tr-seg flex-1">
+                <button
+                  type="button"
+                  class="tr-seg-btn"
+                  [class.active-neutral]="orderType() === 'market'"
+                  (click)="orderType.set('market')"
+                >
+                  Market
+                </button>
+                <button
+                  type="button"
+                  class="tr-seg-btn"
+                  [class.active-neutral]="orderType() === 'limit'"
+                  (click)="orderType.set('limit')"
+                >
+                  Limite
+                </button>
+              </div>
+              <span class="tr-fee-note">Fee {{ feePct.toFixed(1) }}%</span>
+            </div>
+
+            <label class="tr-field">
+              <span>Quantità ({{ selectedDef().symbol }})</span>
+              <span class="tr-input-wrap">
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputmode="decimal"
+                  placeholder="0.00"
+                  [value]="qtyInput()"
+                  (input)="qtyInput.set($any($event.target).value)"
+                />
+                <button type="button" class="tr-max-btn" (click)="quickQty(100)">MAX</button>
+              </span>
+            </label>
+            <div class="tr-quick-row">
+              @for (pct of quickPercents; track pct) {
+                <button type="button" class="tr-quick-btn" (click)="quickQty(pct)">
+                  {{ pct }}%
+                </button>
+              }
+            </div>
+
+            @if (orderType() === 'limit') {
+              <label class="tr-field">
+                <span>Prezzo limite (USD)</span>
+                <span class="tr-input-wrap">
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    inputmode="decimal"
+                    placeholder="0.00"
+                    [value]="limitInput()"
+                    (input)="limitInput.set($any($event.target).value)"
+                  />
+                </span>
+              </label>
+            }
+
+            <div class="tr-summary">
+              <div>
+                <span>Prezzo{{ orderType() === 'limit' ? ' limite' : '' }}</span>
+                <span>{{ fmtUsd(orderPrice()) }}</span>
+              </div>
+              <div>
+                <span>Importo</span>
+                <span>{{ fmtUsd(orderPreview().amount) }}</span>
+              </div>
+              <div>
+                <span>Commissione</span>
+                <span>{{ fmtUsd(orderPreview().fee) }}</span>
+              </div>
+              <div class="total">
+                <span>{{ side() === 'buy' ? 'Costo totale' : 'Incasso netto' }}</span>
+                <span>{{ fmtUsd(orderPreview().total) }}</span>
+              </div>
+              <div class="muted">
+                <span>{{
+                  side() === 'buy' ? 'Liquidità disponibile' : 'Quantità disponibile'
+                }}</span>
+                <span>
+                  {{
+                    side() === 'buy'
+                      ? fmtUsd(metrics().cash)
+                      : fmtQty(selectedPosition()?.qty ?? 0) + ' ' + selectedDef().symbol
+                  }}
+                </span>
+              </div>
+            </div>
+
+            @if (orderPreview().error) {
+              <div class="tr-warn">
+                <mat-icon fontIcon="info" class="tr-warn-icon"></mat-icon>
+                {{ errorMessage(orderPreview().error!) }}
+              </div>
+            }
+
+            <button
+              type="button"
+              class="tr-submit"
+              [class.buy]="side() === 'buy'"
+              [class.sell]="side() === 'sell'"
+              [disabled]="!!orderPreview().error"
+              (click)="submitOrder()"
+            >
+              <mat-icon
+                [fontIcon]="side() === 'buy' ? 'trending_up' : 'trending_down'"
+                class="tr-submit-icon"
+              ></mat-icon>
+              {{ submitLabel() }}
+            </button>
+          </div>
+        </div>
+
+        <div class="tr-card min-w-0">
+          <div class="tr-card-head">
+            <span class="tr-card-title">
+              <mat-icon fontIcon="auto_awesome" class="tr-card-icon"></mat-icon>
+              Analisi AI sessione
+            </span>
+            <span class="tr-tag" [class.live]="llm.isReady()">
+              {{ llm.isReady() ? 'on-device' : 'LLM non caricato' }}
+            </span>
+          </div>
+          <div class="p-4 flex flex-col gap-3">
+            @if (!llm.isReady() && !aiText()) {
+              <p class="tr-hint">
+                Carica il modello LLM locale dalla barra di stato per ricevere una lettura della
+                sessione: posizioni, rischi e suggerimenti educativi. Tutto resta sul dispositivo.
+              </p>
+            } @else if (!aiText() && !aiGenerating() && !aiError()) {
+              <p class="tr-hint">
+                Genera un riepilogo AI di portafoglio, P&amp;L, esposizione e ordini. Nessun dato
+                lascia il dispositivo.
+              </p>
+            }
+            @if (aiError()) {
+              <div class="tr-warn">
+                <mat-icon fontIcon="error" class="tr-warn-icon"></mat-icon>
+                {{ aiError() }}
+              </div>
+            }
+            @if (aiGenerating() && !aiText()) {
+              <div class="tr-ai-loading">
+                <span class="tr-spinner"></span>
+                Analisi della sessione…
+              </div>
+            }
+            @if (aiText()) {
+              <div class="tr-ai-output">
+                <app-message-bubble role="ai" [text]="aiText()" />
+              </div>
+            }
+            <p class="tr-disclaimer">
+              Solo simulazione educativa: nessuna consulenza finanziaria, nessun ordine reale.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Portfolio / orders / history -->
+      <div class="flex flex-col gap-4 min-w-0">
+        <div class="tr-card min-w-0">
+          <div class="tr-card-head">
+            <span class="tr-card-title">
+              <mat-icon fontIcon="account_balance_wallet" class="tr-card-icon"></mat-icon>
+              Portafoglio
+            </span>
+            <span class="tr-count">{{ metrics().positions.length }}</span>
+          </div>
+
+          <div class="tr-alloc">
+            <div class="tr-alloc-bar">
+              @for (seg of allocation(); track seg.label) {
+                @if (seg.pct > 0.001) {
+                  <span
+                    [style.width.%]="seg.pct"
+                    [style.background]="seg.color"
+                    [attr.title]="seg.label + ': ' + seg.pct.toFixed(1) + '%'"
+                  ></span>
+                }
+              }
+            </div>
+            <div class="tr-alloc-legend">
+              @for (seg of allocation(); track seg.label) {
+                <span>
+                  <i [style.background]="seg.color"></i>
+                  {{ seg.label }} {{ seg.pct.toFixed(0) }}%
+                </span>
+              }
+            </div>
+          </div>
+
+          @if (metrics().positions.length === 0) {
+            <div class="tr-empty">
+              <mat-icon fontIcon="inbox" class="tr-empty-icon"></mat-icon>
+              <span>Nessuna posizione aperta. Inizia con un acquisto di prova.</span>
+            </div>
+          } @else {
+            <div class="tr-pos-list">
+              @for (p of metrics().positions; track p.symbol) {
+                <div class="tr-pos-row">
+                  <div class="min-w-0">
+                    <div class="tr-symbol">{{ p.symbol }}</div>
+                    <div class="tr-name">{{ fmtQty(p.qty) }} × {{ fmtUsd(p.avgPrice) }}</div>
+                  </div>
+                  <div class="text-right min-w-0">
+                    <div class="tr-price">{{ fmtUsd(p.value) }}</div>
+                    <div class="tr-change" [class.up]="p.pnl >= 0" [class.down]="p.pnl < 0">
+                      {{ fmtSignedUsd(p.pnl) }} · {{ fmtPct(p.pnlPct) }}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    class="tr-mini-btn"
+                    title="Precompila vendita"
+                    (click)="prefillSell(p.symbol, p.qty)"
+                  >
+                    Vendi
+                  </button>
+                </div>
+              }
+            </div>
+          }
+
+          <div class="tr-pnl-foot">
+            <span>
+              Realizzato
+              <strong
+                [class.up]="metrics().realizedPnl >= 0"
+                [class.down]="metrics().realizedPnl < 0"
+              >
+                {{ fmtSignedUsd(metrics().realizedPnl) }}
+              </strong>
+            </span>
+            <span>
+              Non realizzato
+              <strong
+                [class.up]="metrics().unrealizedPnl >= 0"
+                [class.down]="metrics().unrealizedPnl < 0"
+              >
+                {{ fmtSignedUsd(metrics().unrealizedPnl) }}
+              </strong>
+            </span>
+          </div>
+        </div>
+
+        @if (trading.state().orders.length > 0) {
+          <div class="tr-card min-w-0">
+            <div class="tr-card-head">
+              <span class="tr-card-title">
+                <mat-icon fontIcon="pending_actions" class="tr-card-icon"></mat-icon>
+                Ordini limite
+              </span>
+              <span class="tr-count">{{ trading.state().orders.length }}</span>
+            </div>
+            <div class="tr-pos-list">
+              @for (o of trading.state().orders; track o.id) {
+                <div class="tr-order-row">
+                  <span
+                    class="tr-side-tag"
+                    [class.buy]="o.side === 'buy'"
+                    [class.sell]="o.side === 'sell'"
+                  >
+                    {{ o.side === 'buy' ? 'BUY' : 'SELL' }}
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="tr-symbol">{{ o.symbol }}</div>
+                    <div class="tr-name">
+                      {{ fmtQty(o.qty) }} @ {{ fmtUsd(o.limitPrice) }} · {{ fmtTime(o.ts) }}
+                    </div>
+                  </div>
+                  <button type="button" class="tr-mini-btn" (click)="cancelOrder(o.id)">
+                    Annulla
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="tr-card min-w-0">
+          <div class="tr-card-head">
+            <span class="tr-card-title">
+              <mat-icon fontIcon="receipt_long" class="tr-card-icon"></mat-icon>
+              Operazioni
+            </span>
+            <span class="tr-count">{{ trading.state().trades.length }}</span>
+          </div>
+          @if (trading.state().trades.length === 0) {
+            <div class="tr-empty">
+              <mat-icon fontIcon="history" class="tr-empty-icon"></mat-icon>
+              <span>Lo storico delle operazioni simulate apparirà qui.</span>
+            </div>
+          } @else {
+            <div class="tr-history">
+              @for (t of trading.state().trades; track t.id) {
+                <div class="tr-trade-row">
+                  <span
+                    class="tr-side-tag"
+                    [class.buy]="t.side === 'buy'"
+                    [class.sell]="t.side === 'sell'"
+                  >
+                    {{ t.side === 'buy' ? 'BUY' : 'SELL' }}
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="tr-symbol">
+                      {{ t.symbol }}
+                      <span class="tr-trade-qty">{{ fmtQty(t.qty) }} @ {{ fmtUsd(t.price) }}</span>
+                    </div>
+                    <div class="tr-name">
+                      {{ fmtTime(t.ts) }} · {{ fmtUsd(t.total) }}
+                      @if (t.side === 'sell' && t.realizedPnl !== undefined) {
+                        <span [class.up]="t.realizedPnl >= 0" [class.down]="t.realizedPnl < 0">
+                          · P&amp;L {{ fmtSignedUsd(t.realizedPnl) }}
+                        </span>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+@if (showResetConfirm()) {
+  <app-confirm-dialog
+    title="Reset sessione trading"
+    message="Azzerare portafoglio, ordini e storico? La liquidità torna a $100.000 virtuali."
+    confirmLabel="Reset"
+    cancelLabel="Annulla"
+    [danger]="true"
+    (confirm)="resetSession()"
+    (cancel)="showResetConfirm.set(false)"
+  />
+}

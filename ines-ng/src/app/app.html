@@ -194,6 +194,14 @@
         Loading…
       </div>
     }
+    @defer (when activeTab() === 'trading') {
+      <app-trading-tab [hidden]="activeTab() !== 'trading'" />
+    } @loading (minimum 150ms) {
+      <div class="tab-loading">
+        <mat-icon fontIcon="hourglass_empty" class="animate-spin"></mat-icon>
+        Loading…
+      </div>
+    }
     @defer (when activeTab() === 'labs') {
       <app-labs-tab [hidden]="activeTab() !== 'labs'" />
     } @loading (minimum 150ms) {

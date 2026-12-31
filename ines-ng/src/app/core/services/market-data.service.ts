@@ -1,0 +1,166 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { StorageService } from './storage.service';
+import {
+  ASSETS,
+  HISTORY_LENGTH,
+  assetBySymbol,
+  generateInitialQuote,
+  hashSeed,
+  mulberry32,
+  stepSimulatedQuote,
+  type AssetQuote,
+} from './market-engine';
+
+const MARKET_KEY = 'ines_trading_market_v1';
+const TICK_MS = 3000;
+const BTC_REFRESH_MS = 30000;
+const BINANCE_BTC_KLINES =
+  'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=64';
+const SAVE_EVERY_TICKS = 5;
+
+/**
+ * Market data for the Trading tab.
+ * - BTC: live 1h klines from the public Binance endpoint when online (fallback: simulated).
+ * - Stocks / ETFs: deterministic local random walk (no backend, works offline).
+ */
+@Injectable({ providedIn: 'root' })
+export class MarketDataService {
+  private readonly storage = inject(StorageService);
+  private readonly _quotes = signal<Record<string, AssetQuote>>(this.loadQuotes());
+  readonly quotes = this._quotes.asReadonly();
+  /** True while BTC live data from Binance is being used. */
+  readonly btcLive = signal(false);
+
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private btcTimer: ReturnType<typeof setInterval> | null = null;
+  private ticks = 0;
+  private readonly rngs = new Map<string, () => number>();
+
+  start(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+    this.btcTimer = setInterval(() => void this.refreshBtc(), BTC_REFRESH_MS);
+    void this.refreshBtc();
+  }
+
+  stop(): void {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+    if (this.btcTimer) {
+      clearInterval(this.btcTimer);
+      this.btcTimer = null;
+    }
+    this.saveQuotes();
+  }
+
+  /** Advances all simulated quotes by one tick (skips hidden tabs). */
+  tick(now = Date.now()): void {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const current = this._quotes();
+    const next: Record<string, AssetQuote> = { ...current };
+    for (const def of ASSETS) {
+      const quote = current[def.symbol] ?? generateInitialQuote(def, now);
+      if (quote.source === 'live') continue;
+      next[def.symbol] = stepSimulatedQuote(def, quote, this.rngFor(def.symbol), now);
+    }
+    this._quotes.set(next);
+    this.ticks += 1;
+    if (this.ticks % SAVE_EVERY_TICKS === 0) this.saveQuotes();
+  }
+
+  /** Fetches live BTC/USDT 1h klines from Binance. Returns false on any failure. */
+  async refreshBtc(): Promise<boolean> {
+    try {
+      const res = await fetch(BINANCE_BTC_KLINES);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const raw: unknown = await res.json();
+      if (!Array.isArray(raw) || raw.length < 2) throw new Error('empty klines');
+
+      const closes = raw
+        .map((k) => Number.parseFloat(String((k as unknown[])[4])))
+        .filter((n) => Number.isFinite(n) && n > 0);
+      if (closes.length < 2) throw new Error('no closes');
+
+      const prevClose = closes.length >= 25 ? closes[closes.length - 25] : closes[0];
+      const def = assetBySymbol('BTC');
+      if (!def) throw new Error('BTC missing');
+
+      const quote: AssetQuote = {
+        symbol: 'BTC',
+        price: closes[closes.length - 1],
+        prevClose,
+        history: closes.slice(-HISTORY_LENGTH),
+        source: 'live',
+        updatedAt: Date.now(),
+      };
+      this._quotes.update((q) => ({ ...q, BTC: quote }));
+      this.btcLive.set(true);
+      return true;
+    } catch {
+      this.btcLive.set(false);
+      // Resume simulated ticks for BTC after a failed live refresh.
+      this._quotes.update((q) => {
+        const btc = q['BTC'];
+        if (!btc || btc.source !== 'live') return q;
+        return { ...q, BTC: { ...btc, source: 'simulated' } };
+      });
+      return false;
+    }
+  }
+
+  private rngFor(symbol: string): () => number {
+    let rng = this.rngs.get(symbol);
+    if (!rng) {
+      const seed = hashSeed(`${symbol}:${Date.now()}:${Math.random()}`);
+      rng = mulberry32(seed);
+      this.rngs.set(symbol, rng);
+    }
+    return rng;
+  }
+
+  private loadQuotes(): Record<string, AssetQuote> {
+    const stored = this.storage.get<unknown>(MARKET_KEY);
+    const raw =
+      stored && typeof stored === 'object' ? (stored as Record<string, Partial<AssetQuote>>) : {};
+    const now = Date.now();
+    const result: Record<string, AssetQuote> = {};
+    for (const def of ASSETS) {
+      const s = raw[def.symbol];
+      const history =
+        s && Array.isArray(s.history)
+          ? s.history.filter(
+              (n): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0,
+            )
+          : [];
+      if (
+        s &&
+        typeof s.price === 'number' &&
+        Number.isFinite(s.price) &&
+        s.price > 0 &&
+        typeof s.prevClose === 'number' &&
+        Number.isFinite(s.prevClose) &&
+        s.prevClose > 0 &&
+        history.length >= 2
+      ) {
+        result[def.symbol] = {
+          symbol: def.symbol,
+          price: s.price,
+          prevClose: s.prevClose,
+          history: history.slice(-HISTORY_LENGTH),
+          // Stored live data is stale until the next successful refresh.
+          source: 'simulated',
+          updatedAt: typeof s.updatedAt === 'number' ? s.updatedAt : now,
+        };
+      } else {
+        result[def.symbol] = generateInitialQuote(def, now);
+      }
+    }
+    return result;
+  }
+
+  private saveQuotes(): void {
+    this.storage.set(MARKET_KEY, this._quotes());
+  }
+}

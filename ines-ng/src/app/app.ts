@@ -14,6 +14,7 @@ import { TranslateTabComponent } from './components/translate-tab/translate-tab.
 import { CertificationsTabComponent } from './components/certifications/certifications-tab.component';
 import { DocumentStudioTabComponent } from './components/document-studio-tab/document-studio-tab.component';
 import { TodoTabComponent } from './components/todo-tab/todo-tab.component';
+import { TradingTabComponent } from './components/trading-tab/trading-tab.component';
 import { ToastService } from './core/services/toast.service';
 import { LlmService } from './core/services/llm.service';
 import { SettingsService } from './core/services/settings.service';
@@ -32,6 +33,7 @@ export type Tab =
   | 'learning'
   | 'certifications'
   | 'documents'
+  | 'trading'
   | 'labs';
 
 export type TabCategory = 'productivity' | 'dev' | 'vision';
@@ -130,6 +132,34 @@ const TABS: TabDef[] = [
     description: 'On-device instant multilingual translator',
     descriptionIt: 'Traduttore multilingue istantaneo on-device',
     keywords: ['translate', 'traduttore', 'languages', 'lingue', 'english', 'italian'],
+  },
+  {
+    id: 'trading',
+    icon: 'candlestick_chart',
+    label: 'Trading',
+    labelIt: 'Trading',
+    color: 'var(--tab-trading)',
+    category: 'productivity',
+    categoryLabel: 'Productivity',
+    categoryLabelIt: 'Produttività',
+    description: 'Paper trading session: BTC, stocks & investments',
+    descriptionIt: 'Sessione di paper trading: BTC, azioni e investimenti',
+    keywords: [
+      'trading',
+      'session',
+      'sessione',
+      'btc',
+      'bitcoin',
+      'crypto',
+      'stocks',
+      'azioni',
+      'investments',
+      'investimenti',
+      'portfolio',
+      'portafoglio',
+      'borsa',
+      'paper',
+    ],
   },
 
   // Development & Studio
@@ -236,6 +266,7 @@ const TABS: TabDef[] = [
     MeetingTabComponent,
     TranslateTabComponent,
     TodoTabComponent,
+    TradingTabComponent,
     LearningTabComponent,
     CertificationsTabComponent,
     DocumentStudioTabComponent,

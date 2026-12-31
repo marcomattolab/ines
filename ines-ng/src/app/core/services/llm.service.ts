@@ -277,6 +277,22 @@ export class LlmService {
    * turns (user/assistant), and `userMsg` is the current user message.
    * `onToken` streams partial text; `done=true` fires once at the end.
    */
+  /**
+   * Runs `task` after every previously queued request, so the single engine
+   * never receives overlapping generations. Every public generation API uses
+   * this FIFO queue instead of failing with a "model busy" error.
+   */
+  private enqueue<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    const run = () =>
+      signal?.aborted ? Promise.reject(new DOMException('Aborted', 'AbortError')) : task();
+    const result = this.queue.then(run, run);
+    this.queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
   async generate(
     system: string,
     userMsg: string,
@@ -287,6 +303,22 @@ export class LlmService {
     sampler?: SamplerParams,
   ): Promise<string> {
     if (!this.engine) throw new Error('Model not loaded. Click "Load Model" first.');
+    return this.enqueue(
+      () =>
+        this.generateInternal(system, userMsg, history, onToken, signal, maxOutputTokens, sampler),
+      signal,
+    );
+  }
+
+  private async generateInternal(
+    system: string,
+    userMsg: string,
+    history: ChatMessage[],
+    onToken: (partial: string, done: boolean, full: string) => void,
+    signal?: AbortSignal,
+    maxOutputTokens?: number,
+    sampler?: SamplerParams,
+  ): Promise<string> {
     if (this.isBusy())
       throw new Error('Model is busy processing another request. Wait for it to finish.');
 
@@ -316,10 +348,8 @@ export class LlmService {
   }
 
   /**
-   * Serializes generation requests on a FIFO queue so interactive callers
-   * (Chat, Translate) can simply await instead of receiving a "model busy"
-   * error. The voice assistant keeps its own task queue and still calls
-   * `generate()` directly.
+   * Backwards-compatible alias: `generate()` is now queued for all callers,
+   * so interactive callers can simply await instead of receiving "model busy".
    */
   generateQueued(
     system: string,
@@ -330,22 +360,11 @@ export class LlmService {
     maxOutputTokens?: number,
     sampler?: SamplerParams,
   ): Promise<string> {
-    const run = () =>
-      signal?.aborted
-        ? Promise.reject(new DOMException('Aborted', 'AbortError'))
-        : this.generate(system, userMsg, history, onToken, signal, maxOutputTokens, sampler);
-    const result = this.queue.then(run, run);
-    this.queue = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    return result;
+    return this.generate(system, userMsg, history, onToken, signal, maxOutputTokens, sampler);
   }
 
   /**
-   * Queued variant of `generateInSession` (same FIFO semantics as
-   * `generateQueued`) so interactive callers can await instead of receiving a
-   * "model busy" error.
+   * Backwards-compatible alias of `generateInSession` (which is now queued).
    */
   generateInSessionQueued(
     sessionKey: string,
@@ -355,16 +374,7 @@ export class LlmService {
     onToken: (partial: string, done: boolean, full: string) => void,
     options: SessionOptions = {},
   ): Promise<string> {
-    const run = () =>
-      options.signal?.aborted
-        ? Promise.reject(new DOMException('Aborted', 'AbortError'))
-        : this.generateInSession(sessionKey, system, userMsg, history, onToken, options);
-    const result = this.queue.then(run, run);
-    this.queue = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    return result;
+    return this.generateInSession(sessionKey, system, userMsg, history, onToken, options);
   }
 
   /**
@@ -388,6 +398,20 @@ export class LlmService {
     options: SessionOptions = {},
   ): Promise<string> {
     if (!this.engine) throw new Error('Model not loaded. Click "Load Model" first.');
+    return this.enqueue(
+      () => this.generateInSessionInternal(sessionKey, system, userMsg, history, onToken, options),
+      options.signal,
+    );
+  }
+
+  private async generateInSessionInternal(
+    sessionKey: string,
+    system: string,
+    userMsg: string,
+    history: ChatMessage[],
+    onToken: (partial: string, done: boolean, full: string) => void,
+    options: SessionOptions = {},
+  ): Promise<string> {
     if (this.isBusy())
       throw new Error('Model is busy processing another request. Wait for it to finish.');
 

@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { StorageService } from './storage.service';
+import { PrivacyService } from './privacy.service';
 import {
   ASSETS,
   HISTORY_LENGTH,
@@ -11,25 +12,32 @@ import {
   type AssetQuote,
 } from './market-engine';
 
-const MARKET_KEY = 'ines_trading_market_v1';
+const MARKET_KEY = 'ines_trading_market_v2';
+const LIVE_KEY = 'ines_trading_live_v1';
 const TICK_MS = 3000;
 const BTC_REFRESH_MS = 30000;
 const BINANCE_BTC_KLINES =
-  'https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=64';
+  'https://api.binance.com/api/v3/klines?symbol=BTCEUR&interval=1h&limit=64';
 const SAVE_EVERY_TICKS = 5;
 
 /**
- * Market data for the Trading tab.
- * - BTC: live 1h klines from the public Binance endpoint when online (fallback: simulated).
- * - Stocks / ETFs: deterministic local random walk (no backend, works offline).
+ * Market data for the Trading tab (prices in EUR).
+ * - Everything is simulated locally by default: zero network requests.
+ * - BTC live 1h BTCEUR klines from Binance are only fetched after the user
+ *   explicitly enables live data (`setLiveEnabled(true)`), and never while
+ *   PrivacyService is active.
+ * - Stocks use a deterministic local random walk seeded by symbol.
  */
 @Injectable({ providedIn: 'root' })
 export class MarketDataService {
   private readonly storage = inject(StorageService);
+  private readonly privacy = inject(PrivacyService);
   private readonly _quotes = signal<Record<string, AssetQuote>>(this.loadQuotes());
   readonly quotes = this._quotes.asReadonly();
   /** True while BTC live data from Binance is being used. */
   readonly btcLive = signal(false);
+  /** User preference: allow fetching live BTC data from Binance. Default OFF. */
+  readonly liveEnabled = signal(this.storage.get<boolean>(LIVE_KEY) === true);
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private btcTimer: ReturnType<typeof setInterval> | null = null;
@@ -39,8 +47,7 @@ export class MarketDataService {
   start(): void {
     if (this.timer) return;
     this.timer = setInterval(() => this.tick(), TICK_MS);
-    this.btcTimer = setInterval(() => void this.refreshBtc(), BTC_REFRESH_MS);
-    void this.refreshBtc();
+    if (this.liveEnabled() && !this.privacy.enabled()) this.startBtcPolling();
   }
 
   stop(): void {
@@ -48,11 +55,25 @@ export class MarketDataService {
       clearInterval(this.timer);
       this.timer = null;
     }
-    if (this.btcTimer) {
-      clearInterval(this.btcTimer);
-      this.btcTimer = null;
-    }
+    this.stopBtcPolling();
     this.saveQuotes();
+  }
+
+  /** Enables/disables live BTC data. Network is only touched when enabled. */
+  setLiveEnabled(enabled: boolean): void {
+    this.liveEnabled.set(enabled);
+    this.storage.set(LIVE_KEY, enabled);
+    if (enabled && !this.privacy.enabled()) {
+      this.startBtcPolling();
+    } else {
+      this.stopBtcPolling();
+      this.btcLive.set(false);
+      this._quotes.update((q) => {
+        const btc = q['BTC'];
+        if (!btc || btc.source !== 'live') return q;
+        return { ...q, BTC: { ...btc, source: 'simulated' } };
+      });
+    }
   }
 
   /** Advances all simulated quotes by one tick (skips hidden tabs). */
@@ -70,8 +91,12 @@ export class MarketDataService {
     if (this.ticks % SAVE_EVERY_TICKS === 0) this.saveQuotes();
   }
 
-  /** Fetches live BTC/USDT 1h klines from Binance. Returns false on any failure. */
+  /** Fetches live BTC/EUR 1h klines from Binance. Returns false on any failure. */
   async refreshBtc(): Promise<boolean> {
+    if (!this.liveEnabled() || this.privacy.enabled()) {
+      this.btcLive.set(false);
+      return false;
+    }
     try {
       const res = await fetch(BINANCE_BTC_KLINES);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -107,6 +132,21 @@ export class MarketDataService {
         return { ...q, BTC: { ...btc, source: 'simulated' } };
       });
       return false;
+    }
+  }
+
+  private startBtcPolling(): void {
+    if (!this.liveEnabled() || this.privacy.enabled()) return;
+    if (!this.btcTimer) {
+      this.btcTimer = setInterval(() => void this.refreshBtc(), BTC_REFRESH_MS);
+    }
+    void this.refreshBtc();
+  }
+
+  private stopBtcPolling(): void {
+    if (this.btcTimer) {
+      clearInterval(this.btcTimer);
+      this.btcTimer = null;
     }
   }
 

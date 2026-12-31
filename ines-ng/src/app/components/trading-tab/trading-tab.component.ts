@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MarketDataService } from '../../core/services/market-data.service';
+import { PrivacyService } from '../../core/services/privacy.service';
 import { TradingService } from '../../core/services/trading.service';
 import {
   ASSETS,
@@ -22,8 +23,10 @@ import {
   FEE_RATE,
   computeMetrics,
   maxBuyQty,
+  parsePortfolioImport,
   type OrderError,
   type OrderSide,
+  type PortfolioImportError,
 } from '../../core/services/trading-engine';
 import { buildChartPaths } from '../../core/services/trading-chart';
 import { TRADING_SYSTEM_PROMPT, buildTradingPrompt } from '../../core/services/trading-prompt';
@@ -33,15 +36,15 @@ import { MessageBubbleComponent } from '../../shared/message-bubble/message-bubb
 import { ConfirmDialogComponent } from '../../shared/components/confirm-dialog/confirm-dialog.component';
 import { ButtonComponent } from '../../shared/components/button/button.component';
 
-const USD = new Intl.NumberFormat('en-US', {
+const EUR = new Intl.NumberFormat('it-IT', {
   style: 'currency',
-  currency: 'USD',
+  currency: 'EUR',
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-const USD_SMALL = new Intl.NumberFormat('en-US', {
+const EUR_SMALL = new Intl.NumberFormat('it-IT', {
   style: 'currency',
-  currency: 'USD',
+  currency: 'EUR',
   minimumFractionDigits: 4,
   maximumFractionDigits: 4,
 });
@@ -60,6 +63,7 @@ type CategoryFilter = 'all' | AssetCategory;
 export class TradingTabComponent implements OnInit, OnDestroy {
   readonly market = inject(MarketDataService);
   readonly trading = inject(TradingService);
+  readonly privacy = inject(PrivacyService);
   readonly llm = inject(LlmService);
   private readonly toast = inject(ToastService);
 
@@ -70,7 +74,6 @@ export class TradingTabComponent implements OnInit, OnDestroy {
     { id: 'all', label: 'Tutti', icon: 'apps' },
     { id: 'crypto', label: 'BTC', icon: 'currency_bitcoin' },
     { id: 'stocks', label: 'Azioni', icon: 'show_chart' },
-    { id: 'investments', label: 'Invest.', icon: 'savings' },
   ];
 
   readonly filter = signal<CategoryFilter>('all');
@@ -79,7 +82,11 @@ export class TradingTabComponent implements OnInit, OnDestroy {
   readonly orderType = signal<'market' | 'limit'>('market');
   readonly qtyInput = signal('');
   readonly limitInput = signal('');
+  readonly depositInput = signal('1000');
   readonly showResetConfirm = signal(false);
+  readonly showPortfolioEditor = signal(false);
+  readonly importText = signal('');
+  readonly importError = signal('');
   readonly aiText = signal('');
   readonly aiError = signal('');
   readonly aiGenerating = signal(false);
@@ -163,12 +170,6 @@ export class TradingTabComponent implements OnInit, OnDestroy {
         color: 'var(--accent-blue)',
       },
       {
-        label: 'Invest.',
-        value: totals.investments,
-        pct: (totals.investments / equity) * 100,
-        color: 'var(--accent-purple)',
-      },
-      {
         label: 'Cash',
         value: m.cash,
         pct: (m.cash / equity) * 100,
@@ -229,7 +230,7 @@ export class TradingTabComponent implements OnInit, OnDestroy {
           this.toast.success(
             `Ordine limite eseguito: ${fill.order.side === 'buy' ? 'acquisto' : 'vendita'} ${this.fmtQty(
               fill.order.qty,
-            )} ${fill.order.symbol} @ ${this.fmtUsd(fill.trade.price)}`,
+            )} ${fill.order.symbol} @ ${this.fmtEur(fill.trade.price)}`,
           );
         }
         for (const order of res.cancelled) {
@@ -301,7 +302,7 @@ export class TradingTabComponent implements OnInit, OnDestroy {
       this.toast.success(
         `${this.side() === 'buy' ? 'Acquisto' : 'Vendita'} eseguito: ${this.fmtQty(
           res.trade.qty,
-        )} ${symbol} @ ${this.fmtUsd(res.trade.price)}`,
+        )} ${symbol} @ ${this.fmtEur(res.trade.price)}`,
       );
       this.qtyInput.set('');
       if (this.side() === 'sell' && !this.trading.state().positions[symbol]) {
@@ -318,7 +319,7 @@ export class TradingTabComponent implements OnInit, OnDestroy {
     this.toast.success(
       `Ordine limite ${this.side() === 'buy' ? 'di acquisto' : 'di vendita'} piazzato: ${this.fmtQty(
         res.order.qty,
-      )} ${symbol} @ ${this.fmtUsd(res.order.limitPrice)}`,
+      )} ${symbol} @ ${this.fmtEur(res.order.limitPrice)}`,
     );
     this.qtyInput.set('');
     this.limitInput.set('');
@@ -329,16 +330,126 @@ export class TradingTabComponent implements OnInit, OnDestroy {
     this.toast.show('Ordine limite annullato');
   }
 
+  depositCash(): void {
+    const amount = Number.parseFloat(this.depositInput().replace(',', '.'));
+    const res = this.trading.deposit(amount);
+    if (!res.ok) {
+      this.toast.error(this.errorMessage(res.error));
+      return;
+    }
+    this.toast.success(`Liquidità virtuale versata: +${this.fmtEur(amount)}`);
+    this.depositInput.set('');
+  }
+
   resetSession(): void {
     this.trading.reset();
     this.showResetConfirm.set(false);
     this.qtyInput.set('');
     this.limitInput.set('');
+    this.depositInput.set('1000');
+    this.importText.set('');
+    this.importError.set('');
     this.side.set('buy');
     this.orderType.set('market');
     this.aiText.set('');
     this.aiError.set('');
-    this.toast.success('Sessione resettata: $100.000 di liquidità virtuale');
+    this.toast.success('Sessione resettata: €100.000 di liquidità virtuale, nessuna posizione');
+  }
+
+  togglePortfolioEditor(): void {
+    this.showPortfolioEditor.update((v) => !v);
+    this.importError.set('');
+  }
+
+  importPortfolio(): void {
+    const res = parsePortfolioImport(this.importText());
+    if (!res.ok) {
+      this.importError.set(this.importErrorMessage(res.error, res.detail));
+      return;
+    }
+    this.trading.importPortfolio(res.data);
+    this.importError.set('');
+    this.importText.set('');
+    this.showPortfolioEditor.set(false);
+    this.qtyInput.set('');
+    this.limitInput.set('');
+    const count = Object.keys(res.data.positions).length;
+    this.toast.success(
+      `Portafoglio importato nel browser: ${count} posizioni, liquidità ${this.fmtEur(res.data.cash)}`,
+    );
+  }
+
+  async loadLocalRepoPortfolio(): Promise<void> {
+    const loaded = await this.trading.loadLocalRepoPortfolio();
+    if (loaded !== 'ok') {
+      this.toast.error(
+        loaded === 'invalid'
+          ? 'portfolio.local.json non valido: controlla il formato JSON'
+          : 'portfolio.local.json non servito: riavvia npm start (o verifica /portfolio.local.json)',
+      );
+      return;
+    }
+    this.showPortfolioEditor.set(false);
+    this.qtyInput.set('');
+    this.limitInput.set('');
+    const count = Object.keys(this.trading.state().positions).length;
+    this.toast.success(`Portafoglio caricato da portfolio.local.json: ${count} posizioni`);
+  }
+
+  async exportPortfolio(): Promise<void> {
+    const json = this.trading.exportPortfolio();
+    const picker = (
+      globalThis as unknown as {
+        showSaveFilePicker?: (options: {
+          suggestedName?: string;
+          types?: { description?: string; accept?: Record<string, string[]> }[];
+        }) => Promise<{
+          createWritable: () => Promise<{
+            write: (data: string) => Promise<void>;
+            close: () => Promise<void>;
+          }>;
+        }>;
+      }
+    ).showSaveFilePicker;
+    if (typeof picker === 'function') {
+      try {
+        const handle = await picker({
+          suggestedName: 'portfolio.local.json',
+          types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(json);
+        await writable.close();
+        this.toast.success('Portafoglio salvato nel file JSON scelto');
+        return;
+      } catch (e) {
+        if ((e as DOMException)?.name === 'AbortError') return;
+        // Fallback to a classic download below.
+      }
+    }
+    if (typeof document === 'undefined') return;
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'portfolio.local.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    this.toast.success('Backup portafoglio scaricato: salvalo come ines-ng/portfolio.local.json');
+  }
+
+  toggleBtcLive(): void {
+    if (this.privacy.enabled()) {
+      this.toast.error('Modalità privacy attiva: dati live disattivati');
+      return;
+    }
+    const next = !this.market.liveEnabled();
+    this.market.setLiveEnabled(next);
+    this.toast.show(
+      next
+        ? 'BTC live attivato: aggiornamenti da Binance ogni 30s'
+        : 'BTC live disattivato: dati simulati',
+    );
   }
 
   async analyzeSession(): Promise<void> {
@@ -384,6 +495,8 @@ export class TradingTabComponent implements OnInit, OnDestroy {
         return 'Inserisci una quantità valida';
       case 'invalid_price':
         return 'Inserisci un prezzo limite valido';
+      case 'invalid_amount':
+        return 'Inserisci un importo valido maggiore di zero';
       case 'insufficient_funds':
         return 'Liquidità insufficiente per questo ordine';
       case 'insufficient_qty':
@@ -391,18 +504,35 @@ export class TradingTabComponent implements OnInit, OnDestroy {
     }
   }
 
-  fmtUsd(value: number): string {
-    return USD.format(Number.isFinite(value) ? value : 0);
+  importErrorMessage(error: PortfolioImportError, detail?: string): string {
+    switch (error) {
+      case 'empty':
+        return 'Incolla un portafoglio in JSON o una riga per titolo (es. NEXI 100 5.50)';
+      case 'invalid_format':
+        return 'Formato non valido: usa JSON o righe "SIMBOLO quantità prezzo_medio"';
+      case 'unknown_symbol':
+        return `Titolo non supportato: ${detail ?? '?'}`;
+      case 'invalid_qty':
+        return `Quantità non valida per ${detail ?? 'il titolo'}`;
+      case 'invalid_price':
+        return `Prezzo medio non valido per ${detail ?? 'il titolo'}`;
+      case 'invalid_cash':
+        return 'Liquidità non valida (deve essere un numero ≥ 0)';
+    }
+  }
+
+  fmtEur(value: number): string {
+    return EUR.format(Number.isFinite(value) ? value : 0);
   }
 
   fmtPrice(value: number): string {
-    if (!Number.isFinite(value)) return USD.format(0);
-    return value >= 1 ? USD.format(value) : USD_SMALL.format(value);
+    if (!Number.isFinite(value)) return EUR.format(0);
+    return value >= 1 ? EUR.format(value) : EUR_SMALL.format(value);
   }
 
-  fmtSignedUsd(value: number): string {
+  fmtSignedEur(value: number): string {
     const v = Number.isFinite(value) ? value : 0;
-    return `${v >= 0 ? '+' : '-'}${USD.format(Math.abs(v))}`;
+    return `${v >= 0 ? '+' : '-'}${EUR.format(Math.abs(v))}`;
   }
 
   fmtPct(value: number): string {

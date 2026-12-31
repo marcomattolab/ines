@@ -10,15 +10,35 @@ import {
 } from './market-engine';
 
 describe('market-engine', () => {
-  it('exposes a BTC asset plus stocks and investments', () => {
+  it('exposes only BTC plus the requested stocks', () => {
+    expect(ASSETS.map((a) => a.symbol)).toEqual([
+      'BTC',
+      'NEXI',
+      'REPLY',
+      'ENI',
+      'PST',
+      'NVDA',
+      'OKLO',
+      'ANTH',
+    ]);
     expect(assetBySymbol('BTC')?.category).toBe('crypto');
-    expect(ASSETS.some((a) => a.category === 'stocks')).toBe(true);
-    expect(ASSETS.some((a) => a.category === 'investments')).toBe(true);
+    expect(ASSETS.filter((a) => a.category === 'stocks').length).toBe(7);
     expect(new Set(ASSETS.map((a) => a.symbol)).size).toBe(ASSETS.length);
   });
 
+  it('keeps exchange metadata and base prices for Italian stocks', () => {
+    const nexi = assetBySymbol('NEXI')!;
+    expect(nexi.exchange).toBe('NEXI.MI');
+    const quote = generateInitialQuote(nexi, 0);
+    expect(quote.price).toBe(nexi.basePrice);
+    expect(quote.prevClose).toBe(quote.history[0]);
+    expect(assetBySymbol('REPLY')?.basePrice).toBe(145.8);
+    expect(assetBySymbol('ENI')?.basePrice).toBe(25.1);
+    expect(assetBySymbol('PST')?.basePrice).toBe(24.84);
+  });
+
   it('generates deterministic initial quotes of HISTORY_LENGTH ending at base price', () => {
-    const def = assetBySymbol('AAPL')!;
+    const def = assetBySymbol('NVDA')!;
     const a = generateInitialQuote(def, 1000);
     const b = generateInitialQuote(def, 2000);
     expect(a.history.length).toBe(HISTORY_LENGTH);

@@ -46,3 +46,6 @@ Thumbs.db
 # Large AI models
 /llm-models/
 
+# Local personal trading portfolio backup (never commit)
+/portfolio.local.json
+

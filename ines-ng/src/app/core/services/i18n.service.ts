@@ -38,11 +38,28 @@ const STRINGS: Record<string, { en: string; it: string }> = {
     en: 'Enable wake word on startup',
     it: 'Attiva la parola di attivazione all\u2019avvio',
   },
+  'settings.privacy': { en: 'Privacy', it: 'Privacy' },
+  'settings.privacyMode': {
+    en: 'Privacy mode (no local persistence)',
+    it: 'Modalità privacy (nessun salvataggio locale)',
+  },
+  'settings.privacyHint': {
+    en: 'Blocks localStorage reads/writes for this browser session and suspends live trading requests.',
+    it: 'Blocca lettura/scrittura di localStorage per questa sessione del browser e sospende le richieste live del trading.',
+  },
   'settings.tabs': { en: 'Tabs (order & visibility)', it: 'Schede (ordine e visibilità)' },
   'settings.reset': { en: 'Reset', it: 'Ripristina' },
   'footer.powered': { en: 'Powered by', it: 'Creato da' },
   'footer.dark': { en: 'Switch to dark theme', it: 'Passa al tema scuro' },
   'footer.light': { en: 'Switch to light theme', it: 'Passa al tema chiaro' },
+  'footer.privacyOn': {
+    en: 'Privacy mode ON — click to disable local persistence',
+    it: 'Modalità privacy attiva — clicca per riattivare il salvataggio locale',
+  },
+  'footer.privacyOff': {
+    en: 'Privacy mode OFF — click to block local persistence',
+    it: 'Modalità privacy disattivata — clicca per bloccare il salvataggio locale',
+  },
   'status.noModel': { en: 'No model loaded', it: 'Nessun modello caricato' },
   'status.loading': { en: 'Loading...', it: 'Caricamento...' },
   'status.loadModel': { en: 'Load Model', it: 'Carica modello' },

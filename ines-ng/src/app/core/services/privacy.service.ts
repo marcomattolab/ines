@@ -1,8 +1,16 @@
 import { Injectable, signal } from '@angular/core';
 
+function readPrivacyFlag(): boolean {
+  try {
+    return sessionStorage.getItem('ines_privacy_mode') === 'true';
+  } catch {
+    return false;
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class PrivacyService {
-  readonly enabled = signal(sessionStorage.getItem('ines_privacy_mode') === 'true');
+  readonly enabled = signal(readPrivacyFlag());
 
   toggle() {
     this.enabled.update((v) => !v);

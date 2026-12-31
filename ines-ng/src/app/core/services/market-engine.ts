@@ -2,9 +2,10 @@
  * Pure market simulation helpers for the Trading tab.
  *
  * The app has no backend and never sends orders anywhere: this is an on-device
- * paper-trading simulator. BTC can optionally be refreshed from the public
- * Binance klines endpoint (CORS-enabled, no key); stocks and ETFs always use a
- * deterministic seeded random walk so the tab works offline.
+ * paper-trading simulator in EUR. By default everything (including BTC) uses a
+ * deterministic random walk so no network request leaves the device; BTC can
+ * optionally be refreshed from the public Binance klines endpoint (CORS-enabled,
+ * no key, BTCEUR pair) only after the user explicitly enables live data.
  */
 
 export type AssetCategory = 'crypto' | 'stocks' | 'investments';
@@ -13,6 +14,10 @@ export interface AssetDef {
   symbol: string;
   name: string;
   category: AssetCategory;
+  /** Exchange ticker shown next to the name (e.g. NEXI.MI). */
+  exchange?: string;
+  /** Optional extra label (e.g. private pre-IPO company). */
+  badge?: string;
   basePrice: number;
   /** Relative standard deviation of a single simulated tick. */
   volatility: number;
@@ -43,111 +48,86 @@ export const ASSETS: AssetDef[] = [
     symbol: 'BTC',
     name: 'Bitcoin',
     category: 'crypto',
-    basePrice: 67250,
+    basePrice: 62000,
     volatility: 0.004,
     drift: 0.00004,
     precision: 5,
     color: '#f59e0b',
   },
   {
-    symbol: 'AAPL',
-    name: 'Apple Inc.',
+    symbol: 'NEXI',
+    name: 'Nexi S.p.A.',
+    exchange: 'NEXI.MI',
     category: 'stocks',
-    basePrice: 232.5,
-    volatility: 0.0018,
-    drift: 0.00002,
-    precision: 3,
-    color: '#a5b4fc',
-  },
-  {
-    symbol: 'MSFT',
-    name: 'Microsoft Corp.',
-    category: 'stocks',
-    basePrice: 428.4,
+    basePrice: 4.53,
     volatility: 0.0016,
-    drift: 0.00002,
+    drift: 0,
     precision: 3,
     color: '#60a5fa',
+  },
+  {
+    symbol: 'REPLY',
+    name: 'Reply S.p.A.',
+    exchange: 'REY.MI',
+    category: 'stocks',
+    basePrice: 145.8,
+    volatility: 0.0012,
+    drift: 0,
+    precision: 3,
+    color: '#34d399',
+  },
+  {
+    symbol: 'ENI',
+    name: 'Eni S.p.A.',
+    exchange: 'ENI.MI',
+    category: 'stocks',
+    basePrice: 25.1,
+    volatility: 0.0012,
+    drift: 0,
+    precision: 3,
+    color: '#f87171',
+  },
+  {
+    symbol: 'PST',
+    name: 'Poste Italiane S.p.A.',
+    exchange: 'PST.MI',
+    category: 'stocks',
+    basePrice: 24.84,
+    volatility: 0.0011,
+    drift: 0,
+    precision: 3,
+    color: '#fbbf24',
   },
   {
     symbol: 'NVDA',
     name: 'NVIDIA Corp.',
     category: 'stocks',
-    basePrice: 138.2,
+    basePrice: 152.8,
     volatility: 0.0026,
+    drift: 0.00002,
+    precision: 3,
+    color: '#76b900',
+  },
+  {
+    symbol: 'OKLO',
+    name: 'Oklo Inc.',
+    category: 'stocks',
+    basePrice: 68.4,
+    volatility: 0.0042,
     drift: 0.00003,
-    precision: 3,
-    color: '#34d399',
-  },
-  {
-    symbol: 'TSLA',
-    name: 'Tesla Inc.',
-    category: 'stocks',
-    basePrice: 254.8,
-    volatility: 0.003,
-    drift: 0.00001,
-    precision: 3,
-    color: '#f87171',
-  },
-  {
-    symbol: 'AMZN',
-    name: 'Amazon.com Inc.',
-    category: 'stocks',
-    basePrice: 196.4,
-    volatility: 0.002,
-    drift: 0.00002,
-    precision: 3,
-    color: '#fbbf24',
-  },
-  {
-    symbol: 'GOOGL',
-    name: 'Alphabet Inc.',
-    category: 'stocks',
-    basePrice: 178.9,
-    volatility: 0.0018,
-    drift: 0.00002,
-    precision: 3,
-    color: '#93c5fd',
-  },
-  {
-    symbol: 'SPY',
-    name: 'S&P 500 ETF',
-    category: 'investments',
-    basePrice: 585.3,
-    volatility: 0.0008,
-    drift: 0.00001,
-    precision: 3,
-    color: '#5ee3b4',
-  },
-  {
-    symbol: 'QQQ',
-    name: 'Nasdaq 100 ETF',
-    category: 'investments',
-    basePrice: 505.7,
-    volatility: 0.001,
-    drift: 0.00001,
     precision: 3,
     color: '#56d9ff',
   },
   {
-    symbol: 'URTH',
-    name: 'MSCI World ETF',
-    category: 'investments',
-    basePrice: 118.4,
-    volatility: 0.0007,
+    symbol: 'ANTH',
+    name: 'Anthropic PBC',
+    badge: 'Privata · pre-IPO',
+    category: 'stocks',
+    basePrice: 320,
+    volatility: 0.0012,
     drift: 0.00001,
     precision: 3,
-    color: '#bf92ff',
-  },
-  {
-    symbol: 'GLD',
-    name: 'Gold ETF',
-    category: 'investments',
-    basePrice: 248.1,
-    volatility: 0.0009,
-    drift: 0.00001,
-    precision: 3,
-    color: '#ffd869',
+    color: '#d97757',
   },
 ];
 
@@ -199,10 +179,11 @@ export function generateInitialQuote(def: AssetDef, now = Date.now()): AssetQuot
   const scale = def.basePrice / raw[raw.length - 1];
   const history = raw.map((v) => roundPrice(v * scale));
   const price = history[history.length - 1];
+  const prevClose = history[0] || price;
   return {
     symbol: def.symbol,
     price,
-    prevClose: history[0] || price,
+    prevClose,
     history,
     source: 'simulated',
     updatedAt: now,

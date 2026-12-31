@@ -1,15 +1,16 @@
 import { ASSETS, assetBySymbol, percentChange, type AssetQuote } from './market-engine';
 import type { PortfolioMetrics, TradingState } from './trading-engine';
 
-export const TRADING_SYSTEM_PROMPT = `You are INES, an on-device trading coach inside a PAPER TRADING simulator.
+export const TRADING_SYSTEM_PROMPT = `You are INES, an on-device trading coach inside a PAPER TRADING simulator (prices in EUR).
 You receive a snapshot of the user's virtual portfolio, recent simulated trades and market data.
+The stock universe includes Italian stocks (Nexi, Reply, Eni, Poste Italiane), US stocks (NVIDIA, Oklo) and Anthropic (private, pre-IPO, simulated valuation).
 Respond in Italian, concise and concrete, using Markdown with exactly these sections:
 ## 📊 Panoramica sessione
 ## 💼 Posizioni e rischi
 ## 🎯 Suggerimenti educativi
 Rules:
 - Use ONLY the numbers provided; never invent prices, news or fundamentals.
-- Mention concentration risk, cash buffer and the difference between BTC, stocks and ETFs when relevant.
+- Mention concentration risk, cash buffer and the difference between BTC, stocks and private equity when relevant.
 - Be educational: end with one short line reminding that this is a simulation and not financial advice.
 - Keep the whole answer under 220 words.`;
 
@@ -27,6 +28,10 @@ function num(value: number, digits = 2): string {
   });
 }
 
+function eur(value: number, digits = 2): string {
+  return `€${num(value, digits)}`;
+}
+
 /** Builds the user prompt summarizing the paper-trading session. */
 export function buildTradingPrompt(input: TradingPromptInput): string {
   const { state, metrics, quotes } = input;
@@ -36,14 +41,14 @@ export function buildTradingPrompt(input: TradingPromptInput): string {
   lines.push('Ecco lo stato della mia sessione di paper trading. Analizzala.');
   lines.push(`Data/ora: ${new Date(now).toISOString()}`);
   lines.push('');
-  lines.push('### Conto virtuale');
-  lines.push(`- Equity: $${num(metrics.equity)}`);
-  lines.push(`- Liquidità: $${num(metrics.cash)}`);
-  lines.push(`- Investito: $${num(metrics.invested)}`);
-  lines.push(`- P&L totale: $${num(metrics.totalPnl)} (${num(metrics.totalPnlPct)}%)`);
-  lines.push(`- P&L giornaliero: $${num(metrics.dayPnl)} (${num(metrics.dayPnlPct)}%)`);
+  lines.push('### Conto virtuale (EUR)');
+  lines.push(`- Equity: ${eur(metrics.equity)}`);
+  lines.push(`- Liquidità: ${eur(metrics.cash)}`);
+  lines.push(`- Investito: ${eur(metrics.invested)}`);
+  lines.push(`- P&L totale: ${eur(metrics.totalPnl)} (${num(metrics.totalPnlPct)}%)`);
+  lines.push(`- P&L giornaliero: ${eur(metrics.dayPnl)} (${num(metrics.dayPnlPct)}%)`);
   lines.push(
-    `- Realizzato: $${num(metrics.realizedPnl)} · Non realizzato: $${num(metrics.unrealizedPnl)}`,
+    `- Realizzato: ${eur(metrics.realizedPnl)} · Non realizzato: ${eur(metrics.unrealizedPnl)}`,
   );
   lines.push('');
 
@@ -53,9 +58,11 @@ export function buildTradingPrompt(input: TradingPromptInput): string {
   } else {
     for (const p of metrics.positions) {
       lines.push(
-        `- ${p.symbol}: ${num(p.qty, 4)} unità, prezzo medio $${num(p.avgPrice)}, prezzo attuale $${num(
+        `- ${p.symbol}: ${num(p.qty, 4)} unità, carico ${eur(p.avgPrice)}, prezzo attuale ${eur(
           p.price,
-        )}, valore $${num(p.value)}, P&L $${num(p.pnl)} (${num(p.pnlPct)}%)`,
+        )}, valore ${eur(p.value)}, peso ${num(p.weightPct, 1)}%, P&L ${eur(p.pnl)} (${num(
+          p.pnlPct,
+        )}%), oggi ${num(p.dayChangePct)}%`,
       );
     }
   }
@@ -67,21 +74,24 @@ export function buildTradingPrompt(input: TradingPromptInput): string {
   } else {
     for (const o of state.orders) {
       lines.push(
-        `- ${o.side === 'buy' ? 'Acquisto' : 'Vendita'} ${num(o.qty, 4)} ${o.symbol} a $${num(o.limitPrice)}`,
+        `- ${o.side === 'buy' ? 'Acquisto' : 'Vendita'} ${num(o.qty, 4)} ${o.symbol} a ${eur(
+          o.limitPrice,
+        )}`,
       );
     }
   }
   lines.push('');
 
-  lines.push('### Mercato');
+  lines.push('### Mercato (EUR)');
   for (const def of ASSETS) {
     const q = quotes[def.symbol];
     if (!q) continue;
     const change = percentChange(q.price, q.prevClose);
+    const extra = def.badge ? ` (${def.badge})` : '';
     lines.push(
-      `- ${def.symbol} (${def.name}, ${def.category}): $${num(q.price)} (${num(change)}%) [${
-        q.source === 'live' ? 'live Binance' : 'simulato'
-      }]`,
+      `- ${def.symbol} (${def.name}${extra}, ${def.category}): ${eur(q.price)} (${num(
+        change,
+      )}%) [${q.source === 'live' ? 'live Binance' : 'simulato'}]`,
     );
   }
   lines.push('');
@@ -94,12 +104,12 @@ export function buildTradingPrompt(input: TradingPromptInput): string {
     for (const t of recent) {
       const realized =
         t.side === 'sell' && typeof t.realizedPnl === 'number'
-          ? ` · P&L realizzato $${num(t.realizedPnl)}`
+          ? ` · P&L realizzato ${eur(t.realizedPnl)}`
           : '';
       lines.push(
-        `- ${t.side === 'buy' ? 'BUY' : 'SELL'} ${num(t.qty, 4)} ${t.symbol} @ $${num(
+        `- ${t.side === 'buy' ? 'BUY' : 'SELL'} ${num(t.qty, 4)} ${t.symbol} @ ${eur(
           t.price,
-        )} · totale $${num(t.total)}${realized}`,
+        )} · totale ${eur(t.total)}${realized}`,
       );
     }
   }

@@ -35,6 +35,37 @@
   animation: trPulse 1.8s ease-in-out infinite;
 }
 
+.tr-badge-icon {
+  font-size: 13px;
+  width: 13px;
+  height: 13px;
+}
+
+.tr-badge.privacy {
+  color: var(--accent-amber);
+  border-color: color-mix(in srgb, var(--accent-amber) 42%, transparent);
+  background: color-mix(in srgb, var(--accent-amber) 12%, transparent);
+}
+
+.tr-live-toggle {
+  cursor: pointer;
+  font-family: var(--font-mono);
+  transition:
+    border-color 0.15s,
+    color 0.15s,
+    background 0.15s;
+}
+
+.tr-live-toggle:hover:not(:disabled) {
+  color: var(--text-0);
+  border-color: color-mix(in srgb, var(--accent-green) 50%, transparent);
+}
+
+.tr-live-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 @keyframes trPulse {
   0%,
   100% {
@@ -808,7 +839,6 @@
   overflow-y: auto;
 }
 
-.tr-pos-row,
 .tr-order-row,
 .tr-trade-row {
   display: flex;
@@ -819,10 +849,56 @@
   transition: background 0.15s;
 }
 
+.tr-pos-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 9px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.tr-pos-row + .tr-pos-row {
+  border-top-color: var(--overlay-04);
+}
+
 .tr-pos-row:hover,
 .tr-order-row:hover,
 .tr-trade-row:hover {
   background: var(--overlay-03);
+}
+
+.tr-pos-row:hover {
+  border-color: var(--border);
+}
+
+.tr-pos-top,
+.tr-pos-meta,
+.tr-pos-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tr-pos-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-2);
+  flex-wrap: wrap;
+}
+
+.tr-pos-meta em {
+  font-style: normal;
+  margin-left: 3px;
+}
+
+.tr-pos-foot .tr-change {
+  font-size: 10px;
+  text-align: right;
 }
 
 .tr-mini-btn {
@@ -866,6 +942,129 @@
 .tr-pnl-foot strong {
   color: var(--text-0);
   font-weight: 600;
+}
+
+.tr-deposit {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 11px 14px 13px;
+  border-top: 1px solid var(--border);
+  background: var(--overlay-02);
+}
+
+.tr-deposit .tr-input-wrap input {
+  padding: 7px 10px;
+  font-size: 12.5px;
+}
+
+.tr-deposit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--accent-green) 42%, transparent);
+  background: color-mix(in srgb, var(--accent-green) 14%, transparent);
+  color: var(--accent-green);
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background 0.15s,
+    transform 0.15s;
+}
+
+.tr-deposit-btn:hover {
+  background: color-mix(in srgb, var(--accent-green) 24%, transparent);
+  transform: translateY(-1px);
+}
+
+.tr-deposit-icon {
+  font-size: 15px;
+  width: 15px;
+  height: 15px;
+}
+
+.tr-import {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--overlay-02);
+}
+
+.tr-import-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  color: var(--text-2);
+}
+
+.tr-import-icon {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
+  color: var(--accent-green);
+  flex-shrink: 0;
+}
+
+.tr-import-area {
+  width: 100%;
+  resize: vertical;
+  min-height: 96px;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--overlay-03);
+  color: var(--text-0);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  outline: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.tr-import-area:focus {
+  border-color: var(--border-active);
+  box-shadow: var(--shadow-glow);
+}
+
+.tr-import-area::placeholder {
+  color: var(--text-2);
+  opacity: 0.6;
+}
+
+.tr-import-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tr-import-hint {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.tr-import-hint code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--overlay-05);
+  color: var(--text-1);
 }
 
 .tr-side-tag {

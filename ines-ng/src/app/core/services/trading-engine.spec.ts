@@ -4,11 +4,16 @@ import {
   cancelLimitOrder,
   computeMetrics,
   createInitialState,
+  createSeedState,
+  depositCash,
   executeMarketOrder,
+  importPortfolioState,
   maxBuyQty,
   normalizeState,
+  parsePortfolioImport,
   placeLimitOrder,
   processLimitOrders,
+  serializePortfolio,
 } from './trading-engine';
 
 function buy(state: ReturnType<typeof createInitialState>, qty: number, price: number) {
@@ -30,6 +35,13 @@ describe('trading-engine', () => {
     expect(state.positions).toEqual({});
     expect(state.trades).toEqual([]);
     expect(state.orders).toEqual([]);
+  });
+
+  it('has a generic empty seed with no personal positions in source', () => {
+    const seed = createSeedState();
+    expect(seed).toEqual(createInitialState());
+    expect(seed.cash).toBe(STARTING_CASH);
+    expect(seed.positions).toEqual({});
   });
 
   it('buys with fee included in average price', () => {
@@ -117,6 +129,8 @@ describe('trading-engine', () => {
     expect(metrics.positions.length).toBe(1);
     expect(metrics.positions[0].symbol).toBe('BTC');
     expect(metrics.positions[0].pnl).toBeCloseTo((110 - 100 * (1 + FEE_RATE)) * 2);
+    expect(metrics.positions[0].weightPct).toBeCloseTo((220 / metrics.equity) * 100, 6);
+    expect(metrics.positions[0].dayChangePct).toBeCloseTo(((110 - 105) / 105) * 100, 6);
   });
 
   it('computes max buy quantity net of fees', () => {
@@ -128,10 +142,10 @@ describe('trading-engine', () => {
   it('places, cancels and triggers limit orders', () => {
     const start = createInitialState(10000);
     const placed = placeLimitOrder(start, {
-      symbol: 'AAPL',
+      symbol: 'NEXI',
       side: 'buy',
       qty: 10,
-      limitPrice: 100,
+      limitPrice: 5,
       ts: 1,
     });
     expect(placed.ok).toBe(true);
@@ -141,15 +155,15 @@ describe('trading-engine', () => {
     const cancelled = cancelLimitOrder(placed.state, placed.order.id);
     expect(cancelled.orders.length).toBe(0);
 
-    const notTriggered = processLimitOrders(placed.state, { AAPL: 105 }, 2);
+    const notTriggered = processLimitOrders(placed.state, { NEXI: 5.2 }, 2);
     expect(notTriggered.fills.length).toBe(0);
     expect(notTriggered.state.orders.length).toBe(1);
 
-    const triggered = processLimitOrders(placed.state, { AAPL: 99 }, 3);
+    const triggered = processLimitOrders(placed.state, { NEXI: 4.9 }, 3);
     expect(triggered.fills.length).toBe(1);
     expect(triggered.state.orders.length).toBe(0);
-    expect(triggered.state.positions['AAPL'].qty).toBe(10);
-    expect(triggered.fills[0].trade.price).toBe(99);
+    expect(triggered.state.positions['NEXI'].qty).toBe(10);
+    expect(triggered.fills[0].trade.price).toBe(4.9);
     expect(triggered.state.trades.length).toBe(1);
   });
 
@@ -189,34 +203,135 @@ describe('trading-engine', () => {
   it('validates limit order funds and quantity', () => {
     const state = createInitialState(50);
     expect(
-      placeLimitOrder(state, { symbol: 'AAPL', side: 'buy', qty: 1, limitPrice: 100 }),
+      placeLimitOrder(state, { symbol: 'NEXI', side: 'buy', qty: 1, limitPrice: 100 }),
     ).toEqual({ ok: false, error: 'insufficient_funds' });
     expect(
-      placeLimitOrder(state, { symbol: 'AAPL', side: 'sell', qty: 1, limitPrice: 100 }),
+      placeLimitOrder(state, { symbol: 'NEXI', side: 'sell', qty: 1, limitPrice: 100 }),
     ).toEqual({ ok: false, error: 'insufficient_qty' });
-    expect(placeLimitOrder(state, { symbol: 'AAPL', side: 'buy', qty: 1, limitPrice: 0 })).toEqual({
+    expect(placeLimitOrder(state, { symbol: 'NEXI', side: 'buy', qty: 1, limitPrice: 0 })).toEqual({
       ok: false,
       error: 'invalid_price',
     });
   });
 
   it('normalizes persisted state safely', () => {
-    expect(normalizeState(null)).toEqual(createInitialState());
-    expect(normalizeState('garbage').cash).toBe(STARTING_CASH);
+    expect(normalizeState(null)).toEqual(createSeedState());
+    expect(normalizeState('garbage')).toEqual(createSeedState());
 
     const valid = buy(createInitialState(5000), 1, 100).state;
     expect(normalizeState(valid)).toEqual(valid);
 
     const dirty = normalizeState({
       cash: -5,
-      positions: { BTC: { qty: 0, avgPrice: 10 }, AAPL: { qty: 1, avgPrice: 10 } },
+      positions: { BTC: { qty: 0, avgPrice: 10 }, NEXI: { qty: 1, avgPrice: 10 } },
       trades: [{ id: 'x' }],
       orders: 'nope',
     });
     expect(dirty.cash).toBe(STARTING_CASH);
+    expect(dirty.initialCash).toBe(STARTING_CASH);
     expect(dirty.positions['BTC']).toBeUndefined();
-    expect(dirty.positions['AAPL']).toEqual({ qty: 1, avgPrice: 10 });
+    expect(dirty.positions['NEXI']).toEqual({ qty: 1, avgPrice: 10 });
     expect(dirty.trades).toEqual([]);
     expect(dirty.orders).toEqual([]);
+  });
+
+  it('deposits virtual cash without changing total P&L', () => {
+    const seed = createSeedState();
+    expect(depositCash(seed, 0)).toEqual({ ok: false, error: 'invalid_amount' });
+    expect(depositCash(seed, Number.NaN)).toEqual({ ok: false, error: 'invalid_amount' });
+    expect(depositCash(seed, -100)).toEqual({ ok: false, error: 'invalid_amount' });
+
+    const res = depositCash(seed, 1000);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.state.cash).toBe(seed.cash + 1000);
+    expect(res.state.initialCash).toBeCloseTo(seed.initialCash + 1000, 2);
+    expect(res.state.positions).toEqual(seed.positions);
+
+    const metrics = computeMetrics(res.state, {});
+    expect(metrics.cash).toBe(seed.cash + 1000);
+    expect(metrics.totalPnl).toBeCloseTo(0, 6);
+    expect(metrics.equity).toBeCloseTo(res.state.initialCash, 2);
+  });
+
+  it('parses portfolio imports from JSON and text lines', () => {
+    expect(
+      parsePortfolioImport(
+        JSON.stringify({ cash: 500, positions: [{ symbol: 'UNKNOWN', qty: 10, avgPrice: 2 }] }),
+      ),
+    ).toEqual({ ok: false, error: 'unknown_symbol', detail: 'UNKNOWN' });
+
+    const mapRes = parsePortfolioImport(
+      JSON.stringify({ cash: 500, NEXI: { qty: 10, avgPrice: 3 } }),
+    );
+    expect(mapRes).toEqual({
+      ok: true,
+      data: { cash: 500, positions: { NEXI: { qty: 10, avgPrice: 3 } } },
+    });
+
+    const lines = parsePortfolioImport(`# commento\nNEXI;10;3,50\nBTC 0.5 60000\ncash 1000`);
+    expect(lines.ok).toBe(true);
+    if (!lines.ok) return;
+    expect(lines.data.cash).toBe(1000);
+    expect(lines.data.positions['NEXI'].qty).toBe(10);
+    expect(lines.data.positions['NEXI'].avgPrice).toBeCloseTo(3.5);
+    expect(lines.data.positions['BTC'].avgPrice).toBe(60000);
+  });
+
+  it('merges duplicate symbols on import and rejects invalid rows', () => {
+    const merged = parsePortfolioImport(
+      JSON.stringify([
+        { symbol: 'NEXI', qty: 10, avgPrice: 2 },
+        { symbol: 'NEXI', qty: 10, avgPrice: 4 },
+      ]),
+    );
+    expect(merged.ok).toBe(true);
+    if (!merged.ok) return;
+    expect(merged.data.positions['NEXI']).toEqual({ qty: 20, avgPrice: 3 });
+
+    expect(parsePortfolioImport('')).toEqual({ ok: false, error: 'empty' });
+    expect(parsePortfolioImport('{bad')).toEqual({ ok: false, error: 'invalid_format' });
+    expect(parsePortfolioImport('NEXI 0 3')).toEqual({
+      ok: false,
+      error: 'invalid_qty',
+      detail: 'NEXI',
+    });
+    expect(parsePortfolioImport('NEXI 1 -2')).toEqual({
+      ok: false,
+      error: 'invalid_price',
+      detail: 'NEXI',
+    });
+    expect(parsePortfolioImport('cash -1')).toEqual({ ok: false, error: 'invalid_cash' });
+    expect(parsePortfolioImport('NEXI 1')).toEqual({ ok: false, error: 'invalid_format' });
+  });
+
+  it('imports a portfolio and clears history, starting P&L from zero', () => {
+    const start = buy(createInitialState(10000), 1, 100).state;
+    const parsed = parsePortfolioImport('NEXI 10 3.5\nBTC 0.5 60000\ncash 1000');
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const imported = importPortfolioState(start, parsed.data);
+    expect(imported.positions).toEqual({
+      NEXI: { qty: 10, avgPrice: 3.5 },
+      BTC: { qty: 0.5, avgPrice: 60000 },
+    });
+    expect(imported.cash).toBe(1000);
+    expect(imported.initialCash).toBeCloseTo(10 * 3.5 + 0.5 * 60000 + 1000, 6);
+    expect(imported.realizedPnl).toBe(0);
+    expect(imported.trades).toEqual([]);
+    expect(imported.orders).toEqual([]);
+  });
+
+  it('serializes the portfolio in a parseable JSON backup', () => {
+    const state = importPortfolioState(createInitialState(), {
+      cash: 250,
+      positions: { NEXI: { qty: 5, avgPrice: 2.5 }, BTC: { qty: 0.1, avgPrice: 50000 } },
+    });
+    const exported = serializePortfolio(state);
+    const parsed = parsePortfolioImport(exported);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.data.cash).toBe(250);
+    expect(parsed.data.positions).toEqual(state.positions);
   });
 });

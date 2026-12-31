@@ -60,3 +60,80 @@ describe('LlmService — persistent conversation sessions', () => {
     await expect(svc.endSession('missing')).resolves.toBeUndefined();
   });
 });
+
+describe('LlmService — global FIFO queue', () => {
+  it('serializes concurrent generate calls instead of throwing "model busy"', async () => {
+    const svc = new LlmService();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const anySvc = svc as any;
+    anySvc.engine = {};
+    const events: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    anySvc.runGeneration = async (system: string) => {
+      events.push(`start:${system}`);
+      if (system === 'first') await gate;
+      events.push(`end:${system}`);
+      return system;
+    };
+
+    const first = svc.generate('first', 'a', [], () => {});
+    const second = svc.generateQueued('second', 'b', [], () => {});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toEqual(['start:first']);
+
+    release();
+    await expect(Promise.all([first, second])).resolves.toEqual(['first', 'second']);
+    expect(events).toEqual(['start:first', 'end:first', 'start:second', 'end:second']);
+  });
+
+  it('serializes session generations with stateless ones', async () => {
+    const svc = new LlmService();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const anySvc = svc as any;
+    anySvc.engine = {};
+    const events: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    anySvc.runGeneration = async () => {
+      events.push('start:stateless');
+      await gate;
+      events.push('end:stateless');
+      return 'one';
+    };
+    anySvc.getOrCreateSession = async () => ({ conversation: {}, system: 's', turns: [] });
+    anySvc.streamConversation = async () => {
+      events.push('start:session');
+      events.push('end:session');
+      return 'two';
+    };
+    anySvc.compactSession = async () => {};
+
+    const first = svc.generate('s', 'a', [], () => {});
+    const second = svc.generateInSessionQueued('chat', 's', 'b', [], () => {});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toEqual(['start:stateless']);
+
+    release();
+    await expect(Promise.all([first, second])).resolves.toEqual(['one', 'two']);
+    expect(events).toEqual(['start:stateless', 'end:stateless', 'start:session', 'end:session']);
+  });
+
+  it('rejects a pre-aborted queued call without running it', async () => {
+    const svc = new LlmService();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const anySvc = svc as any;
+    anySvc.engine = {};
+    let called = false;
+    anySvc.runGeneration = async () => {
+      called = true;
+      return 'x';
+    };
+    const controller = new AbortController();
+    controller.abort();
+    await expect(svc.generate('s', 'a', [], () => {}, controller.signal)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(called).toBe(false);
+  });
+});

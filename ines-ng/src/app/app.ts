@@ -22,6 +22,7 @@ import { VoiceAssistantService } from './core/services/voice-assistant.service';
 import { TodoService } from './core/services/todo.service';
 import { SecondBrainService } from './core/services/second-brain.service';
 import { I18nService } from './core/services/i18n.service';
+import { PrivacyService } from './core/services/privacy.service';
 
 export type Tab =
   | 'assistant'
@@ -142,8 +143,8 @@ const TABS: TabDef[] = [
     category: 'productivity',
     categoryLabel: 'Productivity',
     categoryLabelIt: 'Produttività',
-    description: 'Paper trading session: BTC, stocks & investments',
-    descriptionIt: 'Sessione di paper trading: BTC, azioni e investimenti',
+    description: 'Paper trading session: BTC, stocks & portfolio',
+    descriptionIt: 'Sessione di paper trading: BTC, azioni e portafoglio',
     keywords: [
       'trading',
       'session',
@@ -297,6 +298,7 @@ export class AppComponent implements OnInit {
   readonly todoService = inject(TodoService);
   readonly secondBrain = inject(SecondBrainService);
   readonly i18n = inject(I18nService);
+  readonly privacy = inject(PrivacyService);
 
   settingsOpen = signal(false);
   readonly isLightTheme = this.settings.lightTheme;
@@ -743,6 +745,15 @@ export class AppComponent implements OnInit {
 
   toggleTheme() {
     this.isLightTheme.update((v) => !v);
+  }
+
+  togglePrivacy() {
+    this.privacy.toggle();
+    this.toast.show(
+      this.privacy.enabled()
+        ? 'Modalità privacy attiva: dati locali non letti/scritti e live trading sospeso'
+        : 'Modalità privacy disattivata: salvataggio locale di nuovo attivo',
+    );
   }
 
   private themeEffect = effect(() => {

@@ -238,6 +238,20 @@
       © 2026</span
     >
     <button
+      type="button"
+      class="transition-colors hover:text-[var(--text-0)]"
+      [style.color]="privacy.enabled() ? 'var(--accent-amber)' : null"
+      (click)="togglePrivacy()"
+      [attr.aria-label]="i18n.t(privacy.enabled() ? 'footer.privacyOn' : 'footer.privacyOff')"
+      [attr.aria-pressed]="privacy.enabled()"
+      [title]="i18n.t(privacy.enabled() ? 'footer.privacyOn' : 'footer.privacyOff')"
+    >
+      <mat-icon
+        [fontIcon]="privacy.enabled() ? 'lock' : 'lock_open'"
+        class="text-sm w-4 h-4"
+      ></mat-icon>
+    </button>
+    <button
       class="text-[var(--text-2)] hover:text-[var(--text-0)] transition-colors"
       (click)="toggleTheme()"
       [attr.aria-label]="isLightTheme() ? i18n.t('footer.dark') : i18n.t('footer.light')"
@@ -481,6 +495,29 @@
               class="accent-[var(--accent-blue)] w-4 h-4"
               [checked]="settings.wakeOnStartup()"
               (change)="settings.wakeOnStartup.set(!settings.wakeOnStartup())"
+            />
+          </label>
+        </div>
+
+        <!-- Privacy -->
+        <div class="flex flex-col gap-2">
+          <div class="text-[10px] font-mono uppercase tracking-widest text-[var(--text-2)]">
+            {{ i18n.t('settings.privacy') }}
+          </div>
+          <label class="flex items-start gap-3 px-1 py-1.5 cursor-pointer">
+            <span class="flex-1">
+              <span class="block text-sm text-[var(--text-0)]">{{
+                i18n.t('settings.privacyMode')
+              }}</span>
+              <span class="block text-[11px] leading-snug mt-0.5 text-[var(--text-2)]">{{
+                i18n.t('settings.privacyHint')
+              }}</span>
+            </span>
+            <input
+              type="checkbox"
+              class="accent-[var(--accent-amber)] w-4 h-4 mt-0.5"
+              [checked]="privacy.enabled()"
+              (change)="togglePrivacy()"
             />
           </label>
         </div>

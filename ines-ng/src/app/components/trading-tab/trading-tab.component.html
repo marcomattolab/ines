@@ -5,15 +5,40 @@
       <div class="min-w-0">
         <div class="panel-title text-[var(--text-0)]">Trading Session</div>
         <div class="panel-desc">
-          Paper trading · BTC, azioni e investimenti · nessun ordine reale
+          Paper trading in EUR · BTC, azioni e investimenti · nessun ordine reale
         </div>
       </div>
     </div>
     <div class="flex items-center gap-2 flex-wrap justify-end">
-      <span class="tr-badge" [class.live]="market.btcLive()">
+      @if (privacy.enabled()) {
+        <span class="tr-badge privacy" title="Salvataggio locale e dati live disattivati">
+          <mat-icon fontIcon="lock" class="tr-badge-icon"></mat-icon>
+          Privacy ON
+        </span>
+      }
+      <button
+        type="button"
+        class="tr-badge tr-live-toggle"
+        [class.live]="market.btcLive()"
+        [disabled]="privacy.enabled()"
+        (click)="toggleBtcLive()"
+        [title]="
+          privacy.enabled()
+            ? 'Dati live disattivati in modalità privacy'
+            : market.liveEnabled()
+              ? 'Clicca per disattivare i dati live Binance'
+              : 'Clicca per attivare il BTC live da Binance (rete)'
+        "
+      >
         <span class="tr-badge-dot"></span>
-        {{ market.btcLive() ? 'BTC live · Binance' : 'Mercato simulato' }}
-      </span>
+        {{
+          market.btcLive()
+            ? 'BTC live · Binance'
+            : market.liveEnabled() && !privacy.enabled()
+              ? 'BTC live…'
+              : 'BTC simulato · offline'
+        }}
+      </button>
       <app-button
         variant="secondary"
         size="sm"
@@ -44,23 +69,23 @@
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
       <div class="tr-stat">
         <span class="tr-stat-label">Equity totale</span>
-        <span class="tr-stat-value">{{ fmtUsd(metrics().equity) }}</span>
+        <span class="tr-stat-value">{{ fmtEur(metrics().equity) }}</span>
         <span
           class="tr-stat-sub"
           [class.up]="metrics().totalPnl >= 0"
           [class.down]="metrics().totalPnl < 0"
         >
-          {{ fmtSignedUsd(metrics().totalPnl) }} ({{ fmtPct(metrics().totalPnlPct) }})
+          {{ fmtSignedEur(metrics().totalPnl) }} ({{ fmtPct(metrics().totalPnlPct) }})
         </span>
       </div>
       <div class="tr-stat">
         <span class="tr-stat-label">Liquidità</span>
-        <span class="tr-stat-value">{{ fmtUsd(metrics().cash) }}</span>
+        <span class="tr-stat-value">{{ fmtEur(metrics().cash) }}</span>
         <span class="tr-stat-sub muted">Disponibile per nuovi ordini</span>
       </div>
       <div class="tr-stat">
         <span class="tr-stat-label">Investito</span>
-        <span class="tr-stat-value">{{ fmtUsd(metrics().invested) }}</span>
+        <span class="tr-stat-value">{{ fmtEur(metrics().invested) }}</span>
         <span class="tr-stat-sub muted">{{ metrics().positions.length }} posizioni aperte</span>
       </div>
       <div class="tr-stat">
@@ -70,11 +95,11 @@
           [class.up]="metrics().totalPnl >= 0"
           [class.down]="metrics().totalPnl < 0"
         >
-          {{ fmtSignedUsd(metrics().totalPnl) }}
+          {{ fmtSignedEur(metrics().totalPnl) }}
         </span>
         <span class="tr-stat-sub muted">
-          Realizzato {{ fmtSignedUsd(metrics().realizedPnl) }} · Non real.
-          {{ fmtSignedUsd(metrics().unrealizedPnl) }}
+          Realizzato {{ fmtSignedEur(metrics().realizedPnl) }} · Non real.
+          {{ fmtSignedEur(metrics().unrealizedPnl) }}
         </span>
       </div>
       <div class="tr-stat">
@@ -84,7 +109,7 @@
           [class.up]="metrics().dayPnl >= 0"
           [class.down]="metrics().dayPnl < 0"
         >
-          {{ fmtSignedUsd(metrics().dayPnl) }}
+          {{ fmtSignedEur(metrics().dayPnl) }}
         </span>
         <span
           class="tr-stat-sub"
@@ -141,7 +166,9 @@
                     <span class="tr-live-dot" title="Dati live Binance"></span>
                   }
                 </span>
-                <span class="tr-name">{{ row.def.name }}</span>
+                <span class="tr-name">
+                  {{ row.def.exchange ? row.def.exchange + ' · ' + row.def.name : row.def.name }}
+                </span>
               </span>
               <svg
                 class="tr-spark"
@@ -186,11 +213,19 @@
                     {{ selectedQuote()?.source === 'live' ? 'Live · Binance' : 'Simulato' }}
                   </span>
                 </div>
-                <div class="tr-detail-name">{{ selectedDef().name }}</div>
+                <div class="tr-detail-name">
+                  {{ selectedDef().name }}
+                  @if (selectedDef().exchange) {
+                    · {{ selectedDef().exchange }}
+                  }
+                  @if (selectedDef().badge) {
+                    · {{ selectedDef().badge }}
+                  }
+                </div>
               </div>
             </div>
             <div class="text-right shrink-0">
-              <div class="tr-detail-price">{{ fmtUsd(selectedQuote()?.price ?? 0) }}</div>
+              <div class="tr-detail-price">{{ fmtEur(selectedQuote()?.price ?? 0) }}</div>
               <div
                 class="tr-change"
                 [class.up]="selectedChange() >= 0"
@@ -235,9 +270,9 @@
               />
             </svg>
             <div class="tr-chart-axis">
-              <span>Min {{ fmtUsd(chart().min) }}</span>
+              <span>Min {{ fmtEur(chart().min) }}</span>
               <span>{{ (selectedQuote()?.history ?? []).length }} punti · aggiornamento 3s</span>
-              <span>Max {{ fmtUsd(chart().max) }}</span>
+              <span>Max {{ fmtEur(chart().max) }}</span>
             </div>
           </div>
 
@@ -247,9 +282,9 @@
                 Posizione:
                 <strong>{{ fmtQty(pos.qty) }} {{ selectedDef().symbol }}</strong>
               </span>
-              <span>Prezzo medio {{ fmtUsd(pos.avgPrice) }}</span>
+              <span>Prezzo medio {{ fmtEur(pos.avgPrice) }}</span>
               <span [class.up]="posPnl() >= 0" [class.down]="posPnl() < 0">
-                P&amp;L {{ fmtSignedUsd(posPnl()) }} ({{ fmtPct(posPnlPct()) }})
+                P&amp;L {{ fmtSignedEur(posPnl()) }} ({{ fmtPct(posPnlPct()) }})
               </span>
             </div>
           }
@@ -329,7 +364,7 @@
 
             @if (orderType() === 'limit') {
               <label class="tr-field">
-                <span>Prezzo limite (USD)</span>
+                <span>Prezzo limite (EUR)</span>
                 <span class="tr-input-wrap">
                   <input
                     type="number"
@@ -347,19 +382,19 @@
             <div class="tr-summary">
               <div>
                 <span>Prezzo{{ orderType() === 'limit' ? ' limite' : '' }}</span>
-                <span>{{ fmtUsd(orderPrice()) }}</span>
+                <span>{{ fmtEur(orderPrice()) }}</span>
               </div>
               <div>
                 <span>Importo</span>
-                <span>{{ fmtUsd(orderPreview().amount) }}</span>
+                <span>{{ fmtEur(orderPreview().amount) }}</span>
               </div>
               <div>
                 <span>Commissione</span>
-                <span>{{ fmtUsd(orderPreview().fee) }}</span>
+                <span>{{ fmtEur(orderPreview().fee) }}</span>
               </div>
               <div class="total">
                 <span>{{ side() === 'buy' ? 'Costo totale' : 'Incasso netto' }}</span>
-                <span>{{ fmtUsd(orderPreview().total) }}</span>
+                <span>{{ fmtEur(orderPreview().total) }}</span>
               </div>
               <div class="muted">
                 <span>{{
@@ -368,7 +403,7 @@
                 <span>
                   {{
                     side() === 'buy'
-                      ? fmtUsd(metrics().cash)
+                      ? fmtEur(metrics().cash)
                       : fmtQty(selectedPosition()?.qty ?? 0) + ' ' + selectedDef().symbol
                   }}
                 </span>
@@ -453,7 +488,17 @@
               <mat-icon fontIcon="account_balance_wallet" class="tr-card-icon"></mat-icon>
               Portafoglio
             </span>
-            <span class="tr-count">{{ metrics().positions.length }}</span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                class="tr-mini-btn"
+                title="Importa o esporta il portafoglio (salvato solo nel browser)"
+                (click)="togglePortfolioEditor()"
+              >
+                Importa / Esporta
+              </button>
+              <span class="tr-count">{{ metrics().positions.length }}</span>
+            </div>
           </div>
 
           <div class="tr-alloc">
@@ -487,24 +532,35 @@
             <div class="tr-pos-list">
               @for (p of metrics().positions; track p.symbol) {
                 <div class="tr-pos-row">
-                  <div class="min-w-0">
-                    <div class="tr-symbol">{{ p.symbol }}</div>
-                    <div class="tr-name">{{ fmtQty(p.qty) }} × {{ fmtUsd(p.avgPrice) }}</div>
-                  </div>
-                  <div class="text-right min-w-0">
-                    <div class="tr-price">{{ fmtUsd(p.value) }}</div>
-                    <div class="tr-change" [class.up]="p.pnl >= 0" [class.down]="p.pnl < 0">
-                      {{ fmtSignedUsd(p.pnl) }} · {{ fmtPct(p.pnlPct) }}
+                  <div class="tr-pos-top">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="tr-symbol">{{ p.symbol }}</span>
+                      <span class="tr-tag">peso {{ p.weightPct.toFixed(1) }}%</span>
                     </div>
+                    <button
+                      type="button"
+                      class="tr-mini-btn"
+                      title="Precompila vendita"
+                      (click)="prefillSell(p.symbol, p.qty)"
+                    >
+                      Vendi
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    class="tr-mini-btn"
-                    title="Precompila vendita"
-                    (click)="prefillSell(p.symbol, p.qty)"
-                  >
-                    Vendi
-                  </button>
+                  <div class="tr-pos-meta">
+                    <span>{{ fmtQty(p.qty) }} × carico {{ fmtEur(p.avgPrice) }}</span>
+                    <span>
+                      {{ fmtEur(p.price) }}
+                      <em [class.up]="p.dayChangePct >= 0" [class.down]="p.dayChangePct < 0">
+                        {{ fmtPct(p.dayChangePct) }}
+                      </em>
+                    </span>
+                  </div>
+                  <div class="tr-pos-foot">
+                    <span class="tr-name">Valore {{ fmtEur(p.value) }}</span>
+                    <span class="tr-change" [class.up]="p.pnl >= 0" [class.down]="p.pnl < 0">
+                      {{ fmtSignedEur(p.pnl) }} ({{ fmtPct(p.pnlPct) }})
+                    </span>
+                  </div>
                 </div>
               }
             </div>
@@ -517,7 +573,7 @@
                 [class.up]="metrics().realizedPnl >= 0"
                 [class.down]="metrics().realizedPnl < 0"
               >
-                {{ fmtSignedUsd(metrics().realizedPnl) }}
+                {{ fmtSignedEur(metrics().realizedPnl) }}
               </strong>
             </span>
             <span>
@@ -526,10 +582,74 @@
                 [class.up]="metrics().unrealizedPnl >= 0"
                 [class.down]="metrics().unrealizedPnl < 0"
               >
-                {{ fmtSignedUsd(metrics().unrealizedPnl) }}
+                {{ fmtSignedEur(metrics().unrealizedPnl) }}
               </strong>
             </span>
           </div>
+
+          <div class="tr-deposit">
+            <label class="tr-field flex-1 min-w-0">
+              <span>Versa liquidità virtuale (EUR)</span>
+              <span class="tr-input-wrap">
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputmode="decimal"
+                  placeholder="1000"
+                  [value]="depositInput()"
+                  (input)="depositInput.set($any($event.target).value)"
+                />
+              </span>
+            </label>
+            <button type="button" class="tr-deposit-btn" (click)="depositCash()">
+              <mat-icon fontIcon="add_card" class="tr-deposit-icon"></mat-icon>
+              Versa
+            </button>
+          </div>
+
+          @if (showPortfolioEditor()) {
+            <div class="tr-import">
+              <div class="tr-import-head">
+                <mat-icon fontIcon="lock" class="tr-import-icon"></mat-icon>
+                <span>Portafoglio locale · salvato solo in questo browser</span>
+              </div>
+              <textarea
+                class="tr-import-area"
+                rows="6"
+                spellcheck="false"
+                placeholder="NEXI 100 5.50&#10;BTC 0.25 58000&#10;cash 1000"
+                [value]="importText()"
+                (input)="importText.set($any($event.target).value)"
+              ></textarea>
+              @if (importError()) {
+                <div class="tr-warn">
+                  <mat-icon fontIcon="error" class="tr-warn-icon"></mat-icon>
+                  {{ importError() }}
+                </div>
+              }
+              <div class="tr-import-actions">
+                <button type="button" class="tr-deposit-btn" (click)="importPortfolio()">
+                  <mat-icon fontIcon="upload" class="tr-deposit-icon"></mat-icon>
+                  Importa nel browser
+                </button>
+                <button type="button" class="tr-mini-btn" (click)="loadLocalRepoPortfolio()">
+                  Carica portfolio.local.json
+                </button>
+                <button type="button" class="tr-mini-btn" (click)="exportPortfolio()">
+                  Salva backup JSON…
+                </button>
+              </div>
+              <p class="tr-import-hint">
+                Accetta JSON o righe <code>SIMBOLO quantità prezzo_medio</code> (anche
+                <code>cash 1000</code>). Sostituisce posizioni e liquidità e azzera lo storico
+                operazioni. Per non perdere i dati, salva il backup in
+                <code>ines-ng/portfolio.local.json</code> (escluso da git): viene caricato in
+                automatico se il browser non ha dati salvati. Con la modalità privacy attiva i dati
+                non vengono salvati nel browser.
+              </p>
+            </div>
+          }
         </div>
 
         @if (trading.state().orders.length > 0) {
@@ -554,7 +674,7 @@
                   <div class="min-w-0 flex-1">
                     <div class="tr-symbol">{{ o.symbol }}</div>
                     <div class="tr-name">
-                      {{ fmtQty(o.qty) }} @ {{ fmtUsd(o.limitPrice) }} · {{ fmtTime(o.ts) }}
+                      {{ fmtQty(o.qty) }} @ {{ fmtEur(o.limitPrice) }} · {{ fmtTime(o.ts) }}
                     </div>
                   </div>
                   <button type="button" class="tr-mini-btn" (click)="cancelOrder(o.id)">
@@ -593,13 +713,13 @@
                   <div class="min-w-0 flex-1">
                     <div class="tr-symbol">
                       {{ t.symbol }}
-                      <span class="tr-trade-qty">{{ fmtQty(t.qty) }} @ {{ fmtUsd(t.price) }}</span>
+                      <span class="tr-trade-qty">{{ fmtQty(t.qty) }} @ {{ fmtEur(t.price) }}</span>
                     </div>
                     <div class="tr-name">
-                      {{ fmtTime(t.ts) }} · {{ fmtUsd(t.total) }}
+                      {{ fmtTime(t.ts) }} · {{ fmtEur(t.total) }}
                       @if (t.side === 'sell' && t.realizedPnl !== undefined) {
                         <span [class.up]="t.realizedPnl >= 0" [class.down]="t.realizedPnl < 0">
-                          · P&amp;L {{ fmtSignedUsd(t.realizedPnl) }}
+                          · P&amp;L {{ fmtSignedEur(t.realizedPnl) }}
                         </span>
                       }
                     </div>
@@ -617,7 +737,7 @@
 @if (showResetConfirm()) {
   <app-confirm-dialog
     title="Reset sessione trading"
-    message="Azzerare portafoglio, ordini e storico? La liquidità torna a $100.000 virtuali."
+    message="Azzerare posizioni, ordini, storico e liquidità versata e ripristinare €100.000 di liquidità virtuale?"
     confirmLabel="Reset"
     cancelLabel="Annulla"
     [danger]="true"

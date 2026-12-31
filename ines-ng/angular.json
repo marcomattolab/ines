@@ -58,6 +58,11 @@
                 "glob": "pdf.worker.min.mjs",
                 "input": "node_modules/pdfjs-dist/build",
                 "output": "/"
+              },
+              {
+                "glob": "portfolio.local.json",
+                "input": ".",
+                "output": "/"
               }
             ],
             "styles": ["src/styles.css"]

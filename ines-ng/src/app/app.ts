@@ -23,6 +23,7 @@ import { TodoService } from './core/services/todo.service';
 import { SecondBrainService } from './core/services/second-brain.service';
 import { I18nService } from './core/services/i18n.service';
 import { PrivacyService } from './core/services/privacy.service';
+import { SpeechService } from './core/services/speech.service';
 
 export type Tab =
   | 'assistant'
@@ -299,6 +300,7 @@ export class AppComponent implements OnInit {
   readonly secondBrain = inject(SecondBrainService);
   readonly i18n = inject(I18nService);
   readonly privacy = inject(PrivacyService);
+  readonly speech = inject(SpeechService);
 
   settingsOpen = signal(false);
   readonly isLightTheme = this.settings.lightTheme;
@@ -745,6 +747,21 @@ export class AppComponent implements OnInit {
 
   toggleTheme() {
     this.isLightTheme.update((v) => !v);
+  }
+
+  /** Human-readable label for the current STT model state (Settings panel). */
+  sttStatusLabel(): string {
+    if (this.settings.sttEngine() !== 'vosk') return '';
+    switch (this.speech.sttStatus()) {
+      case 'loading':
+        return this.i18n.t('settings.sttStatus.loading');
+      case 'ready':
+        return this.i18n.t('settings.sttStatus.ready');
+      case 'error':
+        return this.speech.sttError() || this.i18n.t('settings.sttStatus.error');
+      default:
+        return '';
+    }
   }
 
   togglePrivacy() {

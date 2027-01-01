@@ -1,5 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import { SpeechService } from './speech.service';
+import { SettingsService } from './settings.service';
 
 describe('SpeechService — normalizePunctuation', () => {
   let service: SpeechService;
@@ -9,7 +11,9 @@ describe('SpeechService — normalizePunctuation', () => {
   }
 
   beforeEach(() => {
-    service = new SpeechService();
+    localStorage.clear();
+    TestBed.configureTestingModule({ providers: [SpeechService, SettingsService] });
+    service = TestBed.inject(SpeechService);
   });
 
   // ── Basic punctuation ──

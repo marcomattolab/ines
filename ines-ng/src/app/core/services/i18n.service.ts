@@ -38,6 +38,23 @@ const STRINGS: Record<string, { en: string; it: string }> = {
     en: 'Enable wake word on startup',
     it: 'Attiva la parola di attivazione all\u2019avvio',
   },
+  'settings.stt': { en: 'Speech-to-text', it: 'Riconoscimento vocale' },
+  'settings.sttHint': {
+    en: 'Web Speech uses the browser (online). Vosk runs fully offline.',
+    it: 'Web Speech usa il browser (online). Vosk funziona completamente offline.',
+  },
+  'settings.sttStatus.loading': {
+    en: 'Downloading Vosk model (one-time)…',
+    it: 'Download del modello Vosk (una tantum)…',
+  },
+  'settings.sttStatus.ready': {
+    en: 'Vosk model ready — offline recognition active',
+    it: 'Modello Vosk pronto — riconoscimento offline attivo',
+  },
+  'settings.sttStatus.error': {
+    en: 'Vosk model failed to load',
+    it: 'Impossibile caricare il modello Vosk',
+  },
   'settings.privacy': { en: 'Privacy', it: 'Privacy' },
   'settings.privacyMode': {
     en: 'Privacy mode (no local persistence)',

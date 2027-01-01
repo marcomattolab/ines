@@ -1,4 +1,8 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, signal, inject, effect } from '@angular/core';
+import { SettingsService } from './settings.service';
+import { WebSpeechSttEngine } from './stt/web-speech-stt';
+import { VoskSttEngine } from './stt/vosk-stt';
+import type { SttEngine, SttBackend, SttStatus } from './stt/stt-engine';
 
 /** Wake word for the always-listening mode: "INES", "hey INES", "ehi INES", … */
 const WAKE_RE = /\b(?:hey\s+|ehi\s+|ok\s+)?ines\b/i;
@@ -74,6 +78,8 @@ const SPACE_CLEAN_RULES: [RegExp, string][] = [
 
 @Injectable({ providedIn: 'root' })
 export class SpeechService {
+  private readonly settings = inject(SettingsService);
+
   readonly speaking = signal<boolean>(false);
   readonly activeId = signal<string | null>(null);
   readonly voices = signal<SpeechSynthesisVoice[]>([]);
@@ -83,8 +89,28 @@ export class SpeechService {
   readonly wakeListening = signal(false);
   readonly wakeTranscript = signal('');
 
+  /** Active STT backend (mirrors SettingsService.sttEngine). */
+  readonly sttBackend = this.settings.sttEngine;
+  /** Loading/readiness of the active engine and its model (e.g. Vosk download). */
+  readonly sttStatus = signal<SttStatus>('idle');
+  readonly sttError = signal<string | null>(null);
+
   private synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
   private currentUtterance: SpeechSynthesisUtterance | null = null;
+
+  private engine: SttEngine | null = null;
+  private engineBackend: SttBackend | null = null;
+
+  private recordingBaseText = '';
+  private recordingCallback: ((text: string) => void) | null = null;
+  private recordingSeconds = 0;
+  private recordingIntervalId: ReturnType<typeof setInterval> | null = null;
+
+  private wakeOnCommand: ((text: string) => void) | null = null;
+  private wakeArmed = false;
+  private wakeAllFinal = '';
+  private wakeCmdFinal = '';
+  private wakeSilenceTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     if (this.synth) {
@@ -92,20 +118,19 @@ export class SpeechService {
       refresh();
       this.synth.addEventListener('voiceschanged', refresh);
     }
+
+    // Swap the STT engine when the backend setting changes. Selecting Vosk also
+    // starts the (one-time) model download + conversion in the background.
+    effect(() => {
+      const backend = this.settings.sttEngine();
+      if (this.engineBackend !== backend) {
+        this.getEngine();
+        if (backend === 'vosk' && this.engine) this.ensureEngineReady(this.engine);
+      }
+    });
   }
 
-  private recognition: any = null;
-  private recordingBaseText = '';
-  private recordingCallback: ((text: string) => void) | null = null;
-  private recordingSeconds = 0;
-  private recordingIntervalId: ReturnType<typeof setInterval> | null = null;
-
-  private wakeRecognition: any = null;
-  private wakeOnCommand: ((text: string) => void) | null = null;
-  private wakeArmed = false;
-  private wakeAllFinal = '';
-  private wakeCmdFinal = '';
-  private wakeSilenceTimer: ReturnType<typeof setTimeout> | null = null;
+  // ── Text-to-speech ──
 
   speak(id: string, text: string, langOrName?: string, voiceUri?: string): void {
     if (!this.synth) return;
@@ -206,39 +231,81 @@ export class SpeechService {
     return maps[lang.toLowerCase()] || lang;
   }
 
+  // ── STT engine plumbing ──
+
+  private createEngine(backend: SttBackend): SttEngine {
+    return backend === 'vosk' ? new VoskSttEngine() : new WebSpeechSttEngine();
+  }
+
+  /** Returns the active engine, creating it lazily on first use or backend switch. */
+  private getEngine(): SttEngine {
+    const backend = this.settings.sttEngine();
+    if (this.engine && this.engineBackend === backend) return this.engine;
+
+    this.disposeEngine();
+    this.engine = this.createEngine(backend);
+    this.engineBackend = backend;
+    this.engine.onError = (error) => this.handleEngineError(error);
+    this.sttError.set(null);
+    this.sttStatus.set(this.engine.status());
+    return this.engine;
+  }
+
+  /** Starts model loading when the engine is idle (Vosk) — no-op when ready/loading. */
+  private ensureEngineReady(engine: SttEngine): void {
+    const status = engine.status();
+    if (status === 'ready' || status === 'loading') return;
+
+    this.sttStatus.set('loading');
+    void engine.init().then((ok) => {
+      if (this.engine === engine) this.sttStatus.set(ok ? 'ready' : 'error');
+    });
+  }
+
+  private handleEngineError(error: unknown): void {
+    console.warn('[STT]', error);
+    this.sttError.set(error instanceof Error ? error.message : String(error));
+    if (this.recording()) this.stopRecording();
+    if (this.wakeListening()) this.stopWakeListening();
+  }
+
+  private disposeEngine(): void {
+    if (this.engine) {
+      try {
+        this.engine.dispose();
+      } catch {
+        /* noop */
+      }
+      this.engine = null;
+      this.engineBackend = null;
+    }
+  }
+
+  // ── Recording (dictation) ──
+
   startRecording(baseText: string, onResult: (text: string) => void): boolean {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) return false;
+    const engine = this.getEngine();
+    if (engine.status() !== 'ready') {
+      this.ensureEngineReady(engine);
+      if (engine.status() !== 'ready') return false;
+    }
+
+    this.stopWakeListening();
 
     this.recordingBaseText = baseText.trim();
     if (this.recordingBaseText) this.recordingBaseText += ' ';
     this.recordingCallback = onResult;
 
-    this.recognition = new SR();
-    this.recognition.continuous = true;
-    this.recognition.interimResults = true;
-    this.recognition.lang = navigator.language || 'en-US';
+    engine.onResult = (text, isFinal) => this.handleRecordingResult(text, isFinal);
+    engine.onError = (error) => this.handleEngineError(error);
 
-    this.recognition.onresult = (e: any) => {
-      let interim = '',
-        final = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const t = e.results[i][0].transcript;
-        if (e.results[i].isFinal) final += t + ' ';
-        else interim += t;
-      }
-      if (final) this.recordingBaseText += this.normalizePunctuation(final);
-      const displayText = this.recordingBaseText + (interim ? `[${interim}]` : '');
-      this.recordingCallback?.(displayText);
-    };
+    const ok = engine.start({
+      lang: navigator.language || 'en-US',
+      continuous: true,
+      interimResults: true,
+    });
+    if (!ok) return false;
 
-    this.recognition.onerror = () => {};
-
-    this.recognition.onend = () => {
-      if (this.recording() && this.recognition) this.recognition.start();
-    };
-
-    this.recognition.start();
     this.recording.set(true);
     this.recordingSeconds = 0;
 
@@ -254,14 +321,26 @@ export class SpeechService {
     return true;
   }
 
-  stopRecording(): string {
-    if (this.recognition) {
-      this.recording.set(false);
-      this.recognition.stop();
-      this.recognition = null;
+  private handleRecordingResult(text: string, isFinal: boolean): void {
+    if (isFinal) {
+      const clean = this.normalizePunctuation(text.trim());
+      if (clean) this.recordingBaseText += clean + ' ';
+      this.recordingCallback?.(this.recordingBaseText);
     } else {
-      this.recording.set(false);
+      this.recordingCallback?.(this.recordingBaseText + `[${text}]`);
     }
+  }
+
+  stopRecording(): string {
+    if (this.engine) {
+      try {
+        this.engine.stop();
+      } catch {
+        /* noop */
+      }
+      this.engine.onResult = null;
+    }
+    this.recording.set(false);
     if (this.recordingIntervalId) {
       clearInterval(this.recordingIntervalId);
       this.recordingIntervalId = null;
@@ -274,13 +353,13 @@ export class SpeechService {
   }
 
   abortRecording(): void {
-    if (this.recognition) {
+    if (this.engine) {
       try {
-        this.recognition.abort();
+        this.engine.abort();
       } catch {
-        /* best-effort */
+        /* noop */
       }
-      this.recognition = null;
+      this.engine.onResult = null;
     }
     this.recording.set(false);
     if (this.recordingIntervalId) {
@@ -292,14 +371,19 @@ export class SpeechService {
     this.recordingCallback = null;
   }
 
+  // ── Wake word (always-listening) ──
+
   /**
    * Always-listening mode: waits for the wake word ("INES", "hey INES", …),
    * then captures the following command until a short silence, and calls
    * `onCommand` with it. Recognition keeps running afterwards.
    */
   startWakeListening(onCommand: (text: string) => void): boolean {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SR) return false;
+    const engine = this.getEngine();
+    if (engine.status() !== 'ready') {
+      this.ensureEngineReady(engine);
+      if (engine.status() !== 'ready') return false;
+    }
 
     this.stopWakeListening();
 
@@ -308,54 +392,45 @@ export class SpeechService {
     this.wakeAllFinal = '';
     this.wakeCmdFinal = '';
 
-    this.wakeRecognition = new SR();
-    this.wakeRecognition.continuous = true;
-    this.wakeRecognition.interimResults = true;
-    this.wakeRecognition.lang = navigator.language || 'en-US';
+    engine.onResult = (text, isFinal) => this.handleWakeResult(text, isFinal);
+    engine.onError = (error) => this.handleEngineError(error);
 
-    this.wakeRecognition.onresult = (e: any) => {
-      let interim = '';
-      let final = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const t = e.results[i][0].transcript;
-        if (e.results[i].isFinal) final += t + ' ';
-        else interim += t;
-      }
+    const ok = engine.start({
+      lang: navigator.language || 'en-US',
+      continuous: true,
+      interimResults: true,
+    });
+    if (!ok) return false;
 
-      if (!this.wakeArmed) {
-        if (final) this.wakeAllFinal += final;
-        const m = this.wakeAllFinal.match(WAKE_RE);
-        if (m) {
-          this.wakeArmed = true;
-          const idx = this.wakeAllFinal.toLowerCase().indexOf(m[0].toLowerCase());
-          const after = this.wakeAllFinal.slice(idx + m[0].length).trim();
-          this.wakeCmdFinal = after ? after + ' ' : '';
-        }
-        this.wakeTranscript.set((this.wakeAllFinal + interim).trim());
-      } else {
-        if (final) this.wakeCmdFinal += final;
-        this.wakeTranscript.set((this.wakeCmdFinal + interim).trim());
-      }
-
-      if (this.wakeArmed) this.resetWakeSilence();
-    };
-
-    this.wakeRecognition.onerror = () => {};
-
-    this.wakeRecognition.onend = () => {
-      if (this.wakeListening() && this.wakeRecognition) {
-        try {
-          this.wakeRecognition.start();
-        } catch {
-          /* browser may reject rapid restarts */
-        }
-      }
-    };
-
-    this.wakeRecognition.start();
     this.wakeListening.set(true);
     this.wakeTranscript.set('');
     return true;
+  }
+
+  private handleWakeResult(text: string, isFinal: boolean): void {
+    if (!isFinal) {
+      const base = this.wakeArmed ? this.wakeCmdFinal : this.wakeAllFinal;
+      this.wakeTranscript.set((base + text).trim());
+      return;
+    }
+
+    const final = text.trim() + ' ';
+    if (!this.wakeArmed) {
+      this.wakeAllFinal += final;
+      const match = this.wakeAllFinal.match(WAKE_RE);
+      if (match && match[0]) {
+        this.wakeArmed = true;
+        const idx = this.wakeAllFinal.toLowerCase().indexOf(match[0].toLowerCase());
+        const after = this.wakeAllFinal.slice(idx + match[0].length).trim();
+        this.wakeCmdFinal = after ? after + ' ' : '';
+      }
+      this.wakeTranscript.set(this.wakeAllFinal.trim());
+    } else {
+      this.wakeCmdFinal += final;
+      this.wakeTranscript.set(this.wakeCmdFinal.trim());
+    }
+
+    if (this.wakeArmed) this.resetWakeSilence();
   }
 
   stopWakeListening(): void {
@@ -364,13 +439,13 @@ export class SpeechService {
       clearTimeout(this.wakeSilenceTimer);
       this.wakeSilenceTimer = null;
     }
-    if (this.wakeRecognition) {
+    if (this.engine) {
       try {
-        this.wakeRecognition.abort();
+        this.engine.abort();
       } catch {
-        /* best-effort */
+        /* noop */
       }
-      this.wakeRecognition = null;
+      this.engine.onResult = null;
     }
     this.wakeTranscript.set('');
     this.wakeArmed = false;
@@ -390,6 +465,9 @@ export class SpeechService {
       if (cmd) this.wakeOnCommand?.(cmd);
     }, 1600);
   }
+
+  // ── Text cleaning ──
+
   private stripMarkdownAndHtml(text: string): string {
     if (!text) return '';
     let result = text.replace(/<\/?[^>]+(>|$)/g, '');

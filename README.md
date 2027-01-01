@@ -6,13 +6,25 @@ INES is organized into **10 tab hubs** — grouped workspaces (Assistant, Knowle
 
 ---
 
+## 🚀 Quick start
+
+```bash
+./scripts/start_frontend.sh   # from the repo root
+```
+
+This installs the npm dependencies on the first run and launches the dev server at `http://localhost:4200`. The AI models load in the browser — on first use you pick a LiteRT-LM model (drag & drop or from cache); everything then runs on-device.
+
+> **Optional (Documents tab only):** the MiniCPM OCR pipeline needs a local FastAPI backend — see `BACKEND.md` and `./scripts/setup.sh`.
+
+---
+
 ## 📑 Tab Hubs (10 workspaces)
 
 Each hub groups related tools with an internal navigation bar (chips), keeping the sidebar clean:
 
 | # | Tab             | Category    | Tools inside                                                                                       |
 | - | --------------- | ----------- | -------------------------------------------------------------------------------------------------- |
-| 1 | **Assistant**   | Productivity | Chat (streaming, RAG) · Voice (wake word "Hey Ines", speech recognition & TTS) · Daily Brief (proactive on-device summary) |
+| 1 | **Assistant**   | Productivity | Chat (streaming, RAG) · Voice (wake word "Hey Ines", speech recognition — Web Speech or offline Vosk — & TTS) · Daily Brief (proactive on-device summary) |
 | 2 | **Knowledge**   | Productivity | Second Brain (notes, semantic memory, folders) · Project (documents workspace) · Knowledge Graph (document linking) |
 | 3 | **Todo**        | Productivity | Task manager with 20-level undo, priorities, categories & reminders                                |
 | 4 | **Meeting**     | Productivity | Real-time speech-to-text recorder with automated action items & minutes                            |
@@ -40,7 +52,12 @@ ines-ng/src/app/
 │   ├── slide-deck.service.ts      # Slide generation: LLM JSON → deterministic HTML + PPTX export
 │   ├── voice-assistant.service.ts # Continuous voice assistant & wake word detection
 │   ├── voice-intent.ts            # Deterministic intent parsing (navigation, todo, reminders…)
-│   ├── speech.service.ts          # Web Speech API recognition & speech synthesis
+│   ├── speech.service.ts          # Speech facade: TTS + pluggable STT (web | vosk)
+│   ├── stt/                       # Pluggable speech-to-text engines
+│   │   ├── stt-engine.ts          # SttEngine contract & types
+│   │   ├── web-speech-stt.ts      # Web Speech API engine (default)
+│   │   ├── vosk-stt.ts            # Vosk offline engine (WASM, 16 kHz mic capture)
+│   │   └── vosk-model.ts          # Vosk model: zip → tar.gz + IndexedDB cache
 │   ├── second-brain.service.ts    # Second Brain notes, folders & BM25/semantic retrieval
 │   ├── knowledge-manager.service.ts # Knowledge base document store & RAG
 │   ├── knowledge-graph.ts        # Document graph: semantic/keyword linking + force layout
@@ -119,16 +136,32 @@ ines-ng/src/app/
 
 Run from the `ines-ng/` directory:
 
-| Command                     | Action                                                |
-| --------------------------- | ----------------------------------------------------- |
-| `npm start`                 | Launch Angular dev server at `http://localhost:4200`  |
+| Command                         | Action                                                |
+| ------------------------------- | ----------------------------------------------------- |
+| `../scripts/start_frontend.sh`  | Start the dev server from the repo root (installs deps on first run) |
+| `npm start`                     | Launch Angular dev server at `http://localhost:4200`  |
 | `npm run build`             | Compile production build into `dist/ines-ng/browser/` |
-| `npm test`                  | Run Vitest unit tests once (CI-friendly, 265 tests)   |
+| `npm test`                  | Run Vitest unit tests once (CI-friendly, 321 tests)   |
 | `npm run vitest`            | Run Vitest in interactive watch mode                  |
 | `npm run cypress:run`       | Execute Cypress E2E headless test suite               |
 | `npm run cypress:open`      | Open Cypress interactive E2E runner                   |
 | `npx prettier --check src/` | Check code formatting across `src/`                   |
 | `npx prettier --write src/` | Automatically format all source files                 |
+
+---
+
+## 🎙️ Voice — speech-to-text backend (local or browser)
+
+INES supports two speech-to-text engines, switchable from **Settings → Speech-to-text**:
+
+| Backend | Privacy | Model | Notes |
+| ------- | ------- | ----- | ----- |
+| `web` (default) | Audio goes to the browser vendor | none (built-in) | Best accuracy, zero download |
+| `vosk` | **100% offline** | Vosk small Italian (~48 MB) | One-time download + in-browser conversion, cached in IndexedDB |
+
+When you select **Vosk**, INES downloads the Italian model once, converts it to the format required by the WASM engine (`zip → tar.gz`, via JSZip + `CompressionStream`) and caches it in `InesSttCacheDB`. Dictation and the "Hey Ines" wake word then work fully offline.
+
+Requirements for Vosk: a modern browser (`CompressionStream`, `getUserMedia`) and microphone permission on first use.
 
 ---
 
@@ -144,7 +177,7 @@ Run from the `ines-ng/` directory:
 ## 📦 PWA & Offline Support
 
 - **App Shell Caching**: `ngsw-config.json` caches the application shell, icons, fonts, and styles for complete offline usability.
-- **Model Storage**: Model files are loaded into browser memory and cached in IndexedDB (`InesModelCacheDB`, `InesEmbedderCacheDB`, `InesVisionCacheDB`) for instant page reloads.
+- **Model Storage**: Model files are loaded into browser memory and cached in IndexedDB (`InesModelCacheDB`, `InesEmbedderCacheDB`, `InesVisionCacheDB`, `InesSttCacheDB`) for instant page reloads.
 - **Privacy Assurance**: No telemetry, no third-party APIs, and zero network calls during neural inference.
 
 ---

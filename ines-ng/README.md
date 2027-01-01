@@ -38,7 +38,12 @@ ines-ng/src/app/
 │   ├── slide-deck.service.ts      # Slide generation: LLM JSON → deterministic HTML + PPTX export
 │   ├── voice-assistant.service.ts # Continuous voice assistant & wake word detection
 │   ├── voice-intent.ts            # Deterministic intent parsing (navigation, todo, reminders…)
-│   ├── speech.service.ts          # Web Speech API recognition & speech synthesis
+│   ├── speech.service.ts          # Speech facade: TTS + pluggable STT (web | vosk)
+│   ├── stt/                       # Pluggable speech-to-text engines
+│   │   ├── stt-engine.ts          # SttEngine contract & types
+│   │   ├── web-speech-stt.ts      # Web Speech API engine (default)
+│   │   ├── vosk-stt.ts            # Vosk offline engine (WASM, 16 kHz mic capture)
+│   │   └── vosk-model.ts          # Vosk model: zip → tar.gz + IndexedDB cache
 │   ├── second-brain.service.ts    # Second Brain notes, folders & BM25/semantic retrieval
 │   ├── knowledge-manager.service.ts # Knowledge base document store & RAG
 │   ├── project.service.ts         # Project workspace document management
@@ -108,11 +113,12 @@ ines-ng/src/app/
 
 ## 🛠️ Key Commands
 
-Run from the `ines-ng/` directory:
+Run from the `ines-ng/` directory (or `./scripts/start_frontend.sh` from the repo root to install deps and start in one step):
 
-| Command                     | Action                                                |
-| --------------------------- | ----------------------------------------------------- |
-| `npm start`                 | Launch Angular dev server at `http://localhost:4200`  |
+| Command                         | Action                                                |
+| ------------------------------- | ----------------------------------------------------- |
+| `../scripts/start_frontend.sh`  | Start the dev server from the repo root (installs deps on first run) |
+| `npm start`                     | Launch Angular dev server at `http://localhost:4200`  |
 | `npm run build`             | Compile production build into `dist/ines-ng/browser/` |
 | `npm test`                  | Run Vitest unit tests once (CI-friendly, 189 tests)   |
 | `npm run vitest`            | Run Vitest in interactive watch mode                  |

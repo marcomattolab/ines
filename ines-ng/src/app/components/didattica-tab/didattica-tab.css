@@ -68,6 +68,163 @@
   color: var(--text-0);
 }
 
+.toolbar-input {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 10px;
+  color: var(--text-0);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+  min-width: 130px;
+  transition: border-color 0.15s;
+}
+
+.toolbar-input:focus {
+  border-color: var(--border-active);
+}
+
+.toolbar-input::placeholder {
+  color: var(--text-2);
+}
+
+/* ── Piano annuale ─────────────────────────────────────────────────────── */
+
+.piano-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+}
+
+.periodo-group {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+  overflow: hidden;
+}
+
+.periodo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--overlay-03);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-0);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.voce-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s;
+}
+
+.voce-row:last-child {
+  border-bottom: none;
+}
+
+.voce-row:hover {
+  background: var(--overlay-03);
+}
+
+.voce-row.done {
+  opacity: 0.6;
+}
+
+.voce-check {
+  width: 22px;
+  height: 22px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+  transition: transform 0.15s;
+}
+
+.voce-check:hover {
+  transform: scale(1.15);
+}
+
+/* ── Percorso (timeline) ───────────────────────────────────────────────── */
+
+.percorso {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.percorso-month {
+  position: relative;
+  padding-left: 22px;
+  border-left: 1px solid var(--border);
+  margin-left: 8px;
+}
+
+.percorso-month-label {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-blue);
+  margin-bottom: 8px;
+}
+
+.percorso-node {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.percorso-dot {
+  position: absolute;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-3);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+.percorso-dot.doc {
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.percorso-dot.prog {
+  border-color: var(--accent-amber);
+  color: var(--accent-amber);
+}
+
+.percorso-dot.att {
+  border-color: var(--accent-rose);
+  color: var(--accent-rose);
+}
+
 /* ── Chip filtro ───────────────────────────────────────────────────────── */
 
 .chip-filter {

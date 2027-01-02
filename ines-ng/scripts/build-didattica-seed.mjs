@@ -73,6 +73,7 @@ const CLASSI = [
     indirizzo: 'Informatica e Telecomunicazioni',
     annoScolastico: '2022/2023',
     descrizione: '',
+    materieIds: [2],
   },
   {
     id: 2,
@@ -80,6 +81,7 @@ const CLASSI = [
     indirizzo: 'Informatica e Telecomunicazioni',
     annoScolastico: '2022/2023',
     descrizione: '',
+    materieIds: [2],
   },
   {
     id: 3,
@@ -87,6 +89,7 @@ const CLASSI = [
     indirizzo: 'Informatica e Telecomunicazioni',
     annoScolastico: '2022/2023',
     descrizione: '',
+    materieIds: [1],
   },
   {
     id: 4,
@@ -94,6 +97,7 @@ const CLASSI = [
     indirizzo: 'Informatica e Telecomunicazioni',
     annoScolastico: '2022/2023',
     descrizione: '',
+    materieIds: [1],
   },
 ];
 
@@ -191,6 +195,15 @@ function materialeTipo(name) {
   if (/\.(java|js|ts|py|c|cpp|h|html|css|sql|txt|md)$/.test(ext)) return 'codice';
   if (ext === '.drawio') return 'altro';
   return 'altro';
+}
+
+function documentoTipo(relPath, name) {
+  const n = name.toLowerCase();
+  const p = relPath.toLowerCase();
+  if (/programmazione didattica/i.test(p)) return 'programmazione';
+  if (/\/verific/.test('/' + p) || /test di ingresso|verifica|compito/i.test(n)) return 'verifica';
+  if (/\.(jpg|jpeg|png|gif|tif|tiff)$/i.test(name)) return 'scansione';
+  return 'materiale';
 }
 
 async function extractDocxText(full) {
@@ -305,11 +318,13 @@ async function main() {
     programmazioni: [],
     attivita: [],
     materiali: [],
+    documenti: [],
   };
 
   let progId = 0;
   let attId = 0;
   let matId = 0;
+  let docId = 0;
 
   // 1) Programmazioni disciplinari (.docx only, skip the .pdf duplicates).
   const progParent = path.join(BASE, 'Programmazione Didattica');
@@ -343,6 +358,25 @@ async function main() {
         createdAt: mtime,
       });
     }
+
+    for (const file of fs.readdirSync(progDir).sort()) {
+      if (file.startsWith('.DS_Store')) continue;
+      const full = path.join(progDir, file);
+      state.documenti.push({
+        id: ++docId,
+        annoScolastico: '2022/2023',
+        classeId: CLASSE_ID[detectClasse(file)] ?? 0,
+        materiaId: MATERIA_ID[/GPOI/i.test(file) ? 'GPOI' : 'Informatica'] ?? 0,
+        tipo: 'programmazione',
+        titolo: titleFromFilename(file),
+        descrizione: '',
+        fileName: file,
+        fileSize: fs.statSync(full).size,
+        fileType: file.split('.').pop()?.toLowerCase() ?? '',
+        hasFile: false,
+        createdAt: fs.statSync(full).mtime.toISOString(),
+      });
+    }
   }
 
   // 2) Attività e materiale from the GPOI / Informatica trees.
@@ -357,6 +391,7 @@ async function main() {
       const classe = detectClasse(f.relPath + ' ' + f.name);
       const n = f.name.toLowerCase();
       const p = '/' + f.relPath.toLowerCase();
+      const scadenza = parseScadenza(f.name) || parseScadenza(f.relPath);
 
       const isRubric = /griglia|prospetto/i.test(n);
       let kind = 'materiale';
@@ -381,7 +416,6 @@ async function main() {
       if (kind === 'attivita') {
         let descrizione = '';
         if (/\.docx$/i.test(f.name)) descrizione = clip(await extractDocxText(f.full), 800);
-        const scadenza = parseScadenza(f.name) || parseScadenza(f.relPath);
         state.attivita.push({
           id: ++attId,
           materiaId: MATERIA_ID[materia] ?? 0,
@@ -414,6 +448,22 @@ async function main() {
           createdAt: fs.statSync(f.full).mtime.toISOString(),
         });
       }
+
+      state.documenti.push({
+        id: ++docId,
+        annoScolastico: '2022/2023',
+        classeId: CLASSE_ID[classe] ?? 0,
+        materiaId: MATERIA_ID[materia] ?? 0,
+        tipo: documentoTipo(f.relPath, f.name),
+        titolo: titleFromFilename(f.name),
+        descrizione: '',
+        ...(scadenza ? { data: scadenza } : {}),
+        fileName: f.name,
+        fileSize: fs.statSync(f.full).size,
+        fileType: f.name.split('.').pop()?.toLowerCase() ?? '',
+        hasFile: false,
+        createdAt: fs.statSync(f.full).mtime.toISOString(),
+      });
     }
   }
 
@@ -426,6 +476,7 @@ async function main() {
   console.log(`   programmazioni: ${state.programmazioni.length}`);
   console.log(`   attività:       ${state.attivita.length}`);
   console.log(`   materiali:      ${state.materiali.length}`);
+  console.log(`   documenti:      ${state.documenti.length}`);
   console.log(`\n📄 Output: ${OUT}`);
 }
 

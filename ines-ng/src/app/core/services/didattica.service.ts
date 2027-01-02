@@ -10,13 +10,14 @@ export interface Materia {
   descrizione: string;
 }
 
-/** Una classe/sezione (es. 3A Informatica). */
+/** Una classe/sezione (es. 3A Informatica). Può avere una o più discipline. */
 export interface Classe {
   id: number;
   nome: string;
   indirizzo: string;
   annoScolastico: string;
   descrizione: string;
+  materieIds: number[];
 }
 
 export type TipoProgrammazione = 'annuale' | 'uda' | 'educazione-civica';
@@ -80,12 +81,73 @@ export interface Materiale {
   createdAt: string;
 }
 
+export type VoceCategoria =
+  | 'programmazione'
+  | 'classe'
+  | 'verifiche'
+  | 'laboratorio'
+  | 'sicurezza'
+  | 'collegiali'
+  | 'inclusione'
+  | 'altro';
+
+export type StatoVoce = 'da-fare' | 'in-corso' | 'fatto';
+
+/** Una voce del piano annuale: documento da predisporre o step da svolgere. */
+export interface VocePiano {
+  id: number;
+  categoria: VoceCategoria;
+  titolo: string;
+  note: string;
+  periodo: string;
+  scadenza?: string;
+  stato: StatoVoce;
+}
+
+/** Piano di documentazione e step per un intero anno scolastico. */
+export interface PianoAnnuale {
+  id: number;
+  annoScolastico: string;
+  titolo: string;
+  materiaId: number;
+  classeId: number;
+  voci: VocePiano[];
+  createdAt: string;
+}
+
+export type TipoDocumento =
+  | 'scansione'
+  | 'programmazione'
+  | 'verifica'
+  | 'registro'
+  | 'materiale'
+  | 'altro';
+
+/** Documento d'archivio: scansione, programmazione o altro file di un anno scolastico. */
+export interface Documento {
+  id: number;
+  annoScolastico: string;
+  classeId: number;
+  materiaId: number;
+  tipo: TipoDocumento;
+  titolo: string;
+  descrizione: string;
+  data?: string;
+  fileName?: string;
+  fileSize?: number;
+  fileType?: string;
+  hasFile?: boolean;
+  createdAt: string;
+}
+
 interface DidatticaState {
   materie: Materia[];
   classi: Classe[];
   programmazioni: Programmazione[];
   attivita: Attivita[];
   materiali: Materiale[];
+  piani: PianoAnnuale[];
+  documenti: Documento[];
 }
 
 const STORAGE_KEY = 'ines_didattica';
@@ -96,6 +158,8 @@ const EMPTY_STATE: DidatticaState = {
   programmazioni: [],
   attivita: [],
   materiali: [],
+  piani: [],
+  documenti: [],
 };
 
 @Injectable({ providedIn: 'root' })
@@ -109,6 +173,8 @@ export class DidatticaService {
   readonly programmazioni = signal<Programmazione[]>(this.initial.programmazioni);
   readonly attivita = signal<Attivita[]>(this.initial.attivita);
   readonly materiali = signal<Materiale[]>(this.initial.materiali);
+  readonly piani = signal<PianoAnnuale[]>(this.initial.piani);
+  readonly documenti = signal<Documento[]>(this.initial.documenti);
 
   constructor() {
     effect(() => {
@@ -123,6 +189,8 @@ export class DidatticaService {
   readonly countProgrammazioni = computed(() => this.programmazioni().length);
   readonly countAttivita = computed(() => this.attivita().length);
   readonly countMateriali = computed(() => this.materiali().length);
+  readonly countPiani = computed(() => this.piani().length);
+  readonly countDocumenti = computed(() => this.documenti().length);
 
   readonly attivitaAperte = computed(
     () => this.attivita().filter((a) => a.stato !== 'fatto').length,
@@ -147,6 +215,10 @@ export class DidatticaService {
 
   getProgrammazione(id: number): Programmazione | undefined {
     return this.programmazioni().find((p) => p.id === id);
+  }
+
+  getPiano(id: number): PianoAnnuale | undefined {
+    return this.piani().find((p) => p.id === id);
   }
 
   nomeMateria(id: number): string {
@@ -182,8 +254,15 @@ export class DidatticaService {
 
   // ── Classi ─────────────────────────────────────────────────────────────
 
-  addClasse(data: Omit<Classe, 'id'>): Classe {
-    const c: Classe = { id: this.nextId(this.classi()), ...data };
+  addClasse(data: Omit<Classe, 'id' | 'materieIds'> & { materieIds?: number[] }): Classe {
+    const c: Classe = {
+      id: this.nextId(this.classi()),
+      materieIds: data.materieIds ?? [],
+      nome: data.nome,
+      indirizzo: data.indirizzo,
+      annoScolastico: data.annoScolastico,
+      descrizione: data.descrizione,
+    };
     this.classi.update((l) => [...l, c]);
     return c;
   }
@@ -277,6 +356,258 @@ export class DidatticaService {
     this.materiali.update((l) => l.filter((m) => m.id !== id));
   }
 
+  // ── Piani annuali ──────────────────────────────────────────────────────
+
+  addPiano(data: Omit<PianoAnnuale, 'id' | 'createdAt'>): PianoAnnuale {
+    const p: PianoAnnuale = {
+      id: this.nextId(this.piani()),
+      createdAt: new Date().toISOString(),
+      ...data,
+    };
+    this.piani.update((l) => [...l, p]);
+    return p;
+  }
+
+  updatePiano(id: number, patch: Partial<Omit<PianoAnnuale, 'id'>>): void {
+    this.piani.update((l) => l.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  }
+
+  deletePiano(id: number): void {
+    this.piani.update((l) => l.filter((p) => p.id !== id));
+  }
+
+  setVoceStato(pianoId: number, voceId: number, stato: StatoVoce): void {
+    this.piani.update((l) =>
+      l.map((p) =>
+        p.id !== pianoId
+          ? p
+          : { ...p, voci: p.voci.map((v) => (v.id === voceId ? { ...v, stato } : v)) },
+      ),
+    );
+  }
+
+  cycleVoceStato(pianoId: number, voceId: number): void {
+    const piano = this.getPiano(pianoId);
+    const voce = piano?.voci.find((v) => v.id === voceId);
+    if (!voce) return;
+    const order: StatoVoce[] = ['da-fare', 'in-corso', 'fatto'];
+    this.setVoceStato(pianoId, voceId, order[(order.indexOf(voce.stato) + 1) % order.length]);
+  }
+
+  addVoce(pianoId: number, voce: Omit<VocePiano, 'id'>): void {
+    this.piani.update((l) =>
+      l.map((p) => {
+        if (p.id !== pianoId) return p;
+        const next = p.voci.reduce((max, v) => Math.max(max, v.id), 0) + 1;
+        return { ...p, voci: [...p.voci, { id: next, ...voce }] };
+      }),
+    );
+  }
+
+  deleteVoce(pianoId: number, voceId: number): void {
+    this.piani.update((l) =>
+      l.map((p) => (p.id !== pianoId ? p : { ...p, voci: p.voci.filter((v) => v.id !== voceId) })),
+    );
+  }
+
+  /**
+   * Piano A041 standard, deterministico (nessun modello AI richiesto).
+   * Copre documentazione didattica, di classe, verifiche/valutazioni,
+   * laboratorio, sicurezza e organi collegiali distribuiti sull'anno.
+   */
+  buildTemplatePiano(
+    annoScolastico: string,
+    materiaId = 0,
+    classeId = 0,
+  ): Omit<PianoAnnuale, 'id' | 'createdAt'> {
+    let seq = 0;
+    const voce = (
+      categoria: VoceCategoria,
+      periodo: string,
+      titolo: string,
+      note = '',
+    ): VocePiano => ({ id: ++seq, categoria, periodo, titolo, note, stato: 'da-fare' });
+
+    const voci: VocePiano[] = [
+      voce(
+        'programmazione',
+        'Settembre',
+        'Programmazione disciplinare annuale',
+        'Per ogni disciplina assegnata',
+      ),
+      voce(
+        'programmazione',
+        'Settembre',
+        'Programmazione per competenze',
+        'Conoscenze, abilità e competenze per unità',
+      ),
+      voce(
+        'verifiche',
+        'Settembre',
+        'Prove di ingresso',
+        'Somministrazione, correzione e tabulazione',
+      ),
+      voce(
+        'classe',
+        'Settembre',
+        'Analisi situazione iniziale della classe',
+        'Osservazioni, colloqui e primi dati',
+      ),
+      voce(
+        'classe',
+        'Settembre',
+        'Relazione sui livelli di partenza',
+        'Da consegnare al Consiglio di classe',
+      ),
+
+      voce(
+        'programmazione',
+        'Ottobre',
+        'Programmazione definitiva / classi parallele',
+        'Eventuale condivisione con il dipartimento',
+      ),
+      voce(
+        'programmazione',
+        'Ottobre',
+        'UDA (Unità di Apprendimento)',
+        'Se previste dall\u2019istituto',
+      ),
+      voce(
+        'laboratorio',
+        'Ottobre',
+        'Piano delle attività laboratoriali',
+        'Schede esercitazioni e consegne',
+      ),
+      voce(
+        'verifiche',
+        'Ottobre',
+        'Criteri e griglie di valutazione',
+        'Scritte, orali, pratiche e rubriche per competenze',
+      ),
+
+      voce(
+        'verifiche',
+        'Novembre-Dicembre',
+        'Verifiche e valutazioni',
+        'Scritte, orali e pratiche di laboratorio',
+      ),
+      voce(
+        'classe',
+        'Novembre-Dicembre',
+        'Monitoraggio andamento didattico',
+        'Annotazione argomenti e registrazione voti',
+      ),
+      voce(
+        'collegiali',
+        'Novembre-Dicembre',
+        'Comunicazioni alle famiglie',
+        'Secondo le procedure d\u2019istituto',
+      ),
+
+      voce(
+        'collegiali',
+        'Gennaio',
+        'Scrutinio primo quadrimestre',
+        'Verbale e partecipazione al Consiglio',
+      ),
+      voce(
+        'collegiali',
+        'Gennaio',
+        'Proposte di voto e giudizi',
+        'Con motivazioni delle valutazioni',
+      ),
+
+      voce(
+        'verifiche',
+        'Febbraio-Marzo',
+        'Attività di recupero e consolidamento',
+        'Verifiche di recupero e potenziamento',
+      ),
+      voce(
+        'programmazione',
+        'Febbraio-Marzo',
+        'Aggiornamento programmazione',
+        'Eventuali rimodulazioni in itinere',
+      ),
+
+      voce('verifiche', 'Aprile', 'Monitoraggio competenze', 'Verifica degli obiettivi raggiunti'),
+      voce('verifiche', 'Aprile', 'Preparazione verifiche finali', 'Pianificazione e simulazioni'),
+
+      voce('programmazione', 'Maggio', 'Programmi effettivamente svolti', 'Per ciascuna classe'),
+      voce('classe', 'Maggio', 'Relazioni finali', 'Andamento didattico della classe'),
+      voce('collegiali', 'Maggio', 'Documentazione esami di Stato', 'Solo per le classi quinte'),
+
+      voce('collegiali', 'Giugno', 'Scrutini finali', 'Verbali e proposte di voto'),
+      voce('programmazione', 'Giugno', 'Relazione finale disciplinare', 'Per ciascuna disciplina'),
+
+      voce(
+        'classe',
+        "Tutto l'anno",
+        'Registro elettronico personale',
+        'Argomenti svolti, presenze, voti',
+      ),
+      voce(
+        'inclusione',
+        "Tutto l'anno",
+        'PDP per studenti DSA/BES',
+        'In collaborazione con il Consiglio di classe',
+      ),
+      voce(
+        'inclusione',
+        "Tutto l'anno",
+        'PEI per studenti con disabilità',
+        'In collaborazione con CdC e GLO',
+      ),
+      voce(
+        'sicurezza',
+        "Tutto l'anno",
+        'Sicurezza e procedure di laboratorio',
+        'Presa visione DVR, emergenze, segnalazioni',
+      ),
+      voce('collegiali', "Tutto l'anno", 'Verbali CdC e scrutini', 'Se incaricato'),
+      voce(
+        'altro',
+        "Tutto l'anno",
+        'Formazione e aggiornamento',
+        'Attività di formazione professionale',
+      ),
+    ];
+
+    const materia = materiaId ? this.nomeMateria(materiaId) : '';
+    const classe = classeId ? this.nomeClasse(classeId) : '';
+    const discipline =
+      !materiaId && classeId
+        ? (this.getClasse(classeId)?.materieIds ?? [])
+            .map((id) => this.nomeMateria(id))
+            .filter(Boolean)
+            .join(', ')
+        : '';
+    const titolo = `Piano annuale ${annoScolastico}${materia ? ' · ' + materia : ''}${
+      discipline ? ' · ' + discipline : ''
+    }${classe ? ' · ' + classe : ''}`;
+    return { annoScolastico, titolo, materiaId, classeId, voci };
+  }
+
+  // ── Documenti archivio ────────────────────────────────────────────────
+
+  addDocumento(data: Omit<Documento, 'id' | 'createdAt'>): Documento {
+    const d: Documento = {
+      id: this.nextId(this.documenti()),
+      createdAt: new Date().toISOString(),
+      ...data,
+    };
+    this.documenti.update((l) => [...l, d]);
+    return d;
+  }
+
+  updateDocumento(id: number, patch: Partial<Omit<Documento, 'id'>>): void {
+    this.documenti.update((l) => l.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+  }
+
+  deleteDocumento(id: number): void {
+    this.documenti.update((l) => l.filter((d) => d.id !== id));
+  }
+
   // ── Persistenza / import / export ──────────────────────────────────────
 
   snapshot(): DidatticaState {
@@ -286,6 +617,8 @@ export class DidatticaService {
       programmazioni: this.programmazioni(),
       attivita: this.attivita(),
       materiali: this.materiali(),
+      piani: this.piani(),
+      documenti: this.documenti(),
     };
   }
 
@@ -304,12 +637,16 @@ export class DidatticaService {
     this.programmazioni.set(this.sanitizeProgrammazioni(data.programmazioni));
     this.attivita.set(this.sanitizeAttivita(data.attivita));
     this.materiali.set(this.sanitizeMateriali(data.materiali));
+    this.piani.set(this.sanitizePiani(data.piani));
+    this.documenti.set(this.sanitizeDocumenti(data.documenti));
     return (
       this.materie().length +
       this.classi().length +
       this.programmazioni().length +
       this.attivita().length +
-      this.materiali().length
+      this.materiali().length +
+      this.piani().length +
+      this.documenti().length
     );
   }
 
@@ -319,6 +656,8 @@ export class DidatticaService {
     this.programmazioni.set([]);
     this.attivita.set([]);
     this.materiali.set([]);
+    this.piani.set([]);
+    this.documenti.set([]);
   }
 
   // ── Internals ──────────────────────────────────────────────────────────
@@ -332,6 +671,8 @@ export class DidatticaService {
       programmazioni: this.sanitizeProgrammazioni(data.programmazioni),
       attivita: this.sanitizeAttivita(data.attivita),
       materiali: this.sanitizeMateriali(data.materiali),
+      piani: this.sanitizePiani(data.piani),
+      documenti: this.sanitizeDocumenti(data.documenti),
     };
   }
 
@@ -370,6 +711,9 @@ export class DidatticaService {
         indirizzo: this.str(x.indirizzo),
         annoScolastico: this.str(x.annoScolastico),
         descrizione: this.str(x.descrizione),
+        materieIds: Array.isArray(x.materieIds)
+          ? x.materieIds.filter((n: any) => typeof n === 'number')
+          : [],
       }));
   }
 
@@ -436,6 +780,54 @@ export class DidatticaService {
       }));
   }
 
+  private sanitizePiani(raw: unknown): PianoAnnuale[] {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((x) => x && typeof x === 'object')
+      .map((x: any) => ({
+        id: this.num(x.id),
+        annoScolastico: this.str(x.annoScolastico),
+        titolo: this.str(x.titolo),
+        materiaId: this.num(x.materiaId),
+        classeId: this.num(x.classeId),
+        voci: Array.isArray(x.voci)
+          ? x.voci
+              .filter((v: any) => v && typeof v === 'object')
+              .map((v: any) => ({
+                id: this.num(v.id),
+                categoria: this.voceCategoria(v.categoria),
+                titolo: this.str(v.titolo),
+                note: this.str(v.note),
+                periodo: this.str(v.periodo, "Tutto l'anno"),
+                ...(v.scadenza ? { scadenza: this.str(v.scadenza) } : {}),
+                stato: this.statoVoce(v.stato),
+              }))
+          : [],
+        createdAt: this.str(x.createdAt),
+      }));
+  }
+
+  private sanitizeDocumenti(raw: unknown): Documento[] {
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((x) => x && typeof x === 'object')
+      .map((x: any) => ({
+        id: this.num(x.id),
+        annoScolastico: this.str(x.annoScolastico),
+        classeId: this.num(x.classeId),
+        materiaId: this.num(x.materiaId),
+        tipo: this.tipoDocumento(x.tipo),
+        titolo: this.str(x.titolo),
+        descrizione: this.str(x.descrizione),
+        ...(x.data ? { data: this.str(x.data) } : {}),
+        ...(x.fileName ? { fileName: this.str(x.fileName) } : {}),
+        ...(x.fileSize ? { fileSize: this.num(x.fileSize) } : {}),
+        ...(x.fileType ? { fileType: this.str(x.fileType) } : {}),
+        hasFile: !!x.hasFile,
+        createdAt: this.str(x.createdAt),
+      }));
+  }
+
   private progTipo(v: unknown): TipoProgrammazione {
     return ['annuale', 'uda', 'educazione-civica'].includes(v as string)
       ? (v as TipoProgrammazione)
@@ -458,5 +850,32 @@ export class DidatticaService {
     return ['appunti', 'eserciziario', 'codice', 'link', 'pdf', 'altro'].includes(v as string)
       ? (v as TipoMateriale)
       : 'appunti';
+  }
+
+  private voceCategoria(v: unknown): VoceCategoria {
+    return [
+      'programmazione',
+      'classe',
+      'verifiche',
+      'laboratorio',
+      'sicurezza',
+      'collegiali',
+      'inclusione',
+      'altro',
+    ].includes(v as string)
+      ? (v as VoceCategoria)
+      : 'altro';
+  }
+
+  private statoVoce(v: unknown): StatoVoce {
+    return ['da-fare', 'in-corso', 'fatto'].includes(v as string) ? (v as StatoVoce) : 'da-fare';
+  }
+
+  private tipoDocumento(v: unknown): TipoDocumento {
+    return ['scansione', 'programmazione', 'verifica', 'registro', 'materiale', 'altro'].includes(
+      v as string,
+    )
+      ? (v as TipoDocumento)
+      : 'altro';
   }
 }

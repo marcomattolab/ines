@@ -195,4 +195,81 @@ describe('DidatticaService', () => {
   it('rejects invalid import data', () => {
     expect(() => service.importJson('not json')).toThrow();
   });
+
+  it('builds a deterministic A041 template plan', () => {
+    const t = service.buildTemplatePiano('2025/2026', 2, 1);
+    expect(t.annoScolastico).toBe('2025/2026');
+    expect(t.voci.length).toBeGreaterThan(20);
+    expect(t.titolo).toContain('2025/2026');
+    expect(t.voci.every((v) => v.stato === 'da-fare')).toBe(true);
+  });
+
+  it('manages piani annuali and voci', () => {
+    const t = service.buildTemplatePiano('2025/2026');
+    const p = service.addPiano(t);
+    expect(service.countPiani()).toBe(1);
+    expect(p.id).toBe(1);
+    expect(p.voci.length).toBeGreaterThan(0);
+
+    const voceId = p.voci[0].id;
+    service.cycleVoceStato(p.id, voceId);
+    expect(service.getPiano(p.id)?.voci[0].stato).toBe('in-corso');
+
+    service.addVoce(p.id, {
+      categoria: 'altro',
+      periodo: 'Giugno',
+      titolo: 'Voce extra',
+      note: '',
+      stato: 'da-fare',
+    });
+    expect(service.getPiano(p.id)?.voci.length).toBe(p.voci.length + 1);
+
+    service.deleteVoce(p.id, voceId);
+    expect(service.getPiano(p.id)?.voci.some((v) => v.id === voceId)).toBe(false);
+  });
+
+  it('persists piani through export/import', () => {
+    service.addPiano(service.buildTemplatePiano('2025/2026'));
+    const json = service.exportJson();
+    service.resetAll();
+    expect(service.countPiani()).toBe(0);
+
+    service.importJson(json);
+    expect(service.countPiani()).toBe(1);
+    expect(service.piani()[0].voci.length).toBeGreaterThan(0);
+  });
+
+  it('supports classi with multiple materie', () => {
+    service.addMateria({ nome: 'Informatica', codice: 'INF', colore: 'blue', descrizione: '' });
+    service.addMateria({ nome: 'Matematica', codice: 'MAT', colore: 'green', descrizione: '' });
+    const c = service.addClasse({
+      nome: '3A',
+      indirizzo: 'IT',
+      annoScolastico: '2025/2026',
+      descrizione: '',
+      materieIds: [1, 2],
+    });
+    expect(c.materieIds).toEqual([1, 2]);
+    expect(service.getClasse(c.id)?.materieIds).toHaveLength(2);
+  });
+
+  it('manages documenti archivio', () => {
+    const d = service.addDocumento({
+      annoScolastico: '2022/2023',
+      classeId: 0,
+      materiaId: 0,
+      tipo: 'scansione',
+      titolo: 'Scansione compito',
+      descrizione: '',
+      fileName: 'scan.pdf',
+      fileSize: 1000,
+      fileType: 'application/pdf',
+      hasFile: true,
+    });
+    expect(service.countDocumenti()).toBe(1);
+    expect(d.id).toBe(1);
+
+    service.deleteDocumento(d.id);
+    expect(service.countDocumenti()).toBe(0);
+  });
 });

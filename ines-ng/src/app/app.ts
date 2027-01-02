@@ -7,6 +7,7 @@ import { KnowledgeTabComponent } from './components/knowledge-tab/knowledge-tab.
 import { CodeTabComponent } from './components/code-tab/code-tab.component';
 import { LabsTabComponent } from './components/labs-tab/labs-tab.component';
 import { LearningTabComponent } from './components/learning-tab/learning-tab.component';
+import { DidatticaTabComponent } from './components/didattica-tab/didattica-tab.component';
 import { LoaderOverlayComponent } from './components/loader-overlay/loader-overlay.component';
 import { InfoModalComponent } from './components/info-modal/info-modal.component';
 import { MeetingTabComponent } from './components/meeting-tab/meeting-tab.component';
@@ -33,6 +34,7 @@ export type Tab =
   | 'translate'
   | 'code'
   | 'learning'
+  | 'didattica'
   | 'certifications'
   | 'documents'
   | 'trading'
@@ -192,6 +194,31 @@ const TABS: TabDef[] = [
     keywords: ['learning', 'study', 'quiz', 'flashcard', 'slides', 'apprendimento', 'studio'],
   },
   {
+    id: 'didattica',
+    icon: 'cast_for_education',
+    label: 'Teaching',
+    labelIt: 'Didattica',
+    color: 'var(--tab-didattica)',
+    category: 'dev',
+    categoryLabel: 'Dev & Studio',
+    categoryLabelIt: 'Sviluppo & Studio',
+    description: 'Subjects, classes, lesson plans, exercises & teaching material',
+    descriptionIt: 'Materie, classi, programmazioni, esercizi e materiale didattico',
+    keywords: [
+      'didattica',
+      'teaching',
+      'scuola',
+      'school',
+      'materie',
+      'classi',
+      'lezioni',
+      'programmazioni',
+      'compiti',
+      'esercizi',
+      'insegnamento',
+    ],
+  },
+  {
     id: 'certifications',
     icon: 'emoji_events',
     label: 'Certifications',
@@ -270,6 +297,7 @@ const TABS: TabDef[] = [
     TodoTabComponent,
     TradingTabComponent,
     LearningTabComponent,
+    DidatticaTabComponent,
     CertificationsTabComponent,
     DocumentStudioTabComponent,
     FormsModule,

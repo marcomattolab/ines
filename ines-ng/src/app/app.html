@@ -178,6 +178,14 @@
         Loading…
       </div>
     }
+    @defer (when activeTab() === 'didattica') {
+      <app-didattica-tab [hidden]="activeTab() !== 'didattica'" />
+    } @loading (minimum 150ms) {
+      <div class="tab-loading">
+        <mat-icon fontIcon="hourglass_empty" class="animate-spin"></mat-icon>
+        Loading…
+      </div>
+    }
     @defer (when activeTab() === 'certifications') {
       <app-certifications-tab [hidden]="activeTab() !== 'certifications'" />
     } @loading (minimum 150ms) {

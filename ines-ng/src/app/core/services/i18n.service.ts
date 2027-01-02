@@ -117,6 +117,11 @@ const STRINGS: Record<string, { en: string; it: string }> = {
     en: 'Organize your day with AI-powered task management',
     it: 'Organizza la tua giornata con la gestione attività basata su AI',
   },
+  'tab.didattica.title': { en: 'Teaching', it: 'Didattica' },
+  'tab.didattica.desc': {
+    en: 'Subjects, classes, lesson plans, exercises & teaching material',
+    it: 'Materie, classi, programmazioni, esercizi e materiale didattico',
+  },
   'tab.brain.title': { en: 'Second Brain', it: 'Second Brain' },
   'tab.learning.title': { en: 'Learning Center', it: 'Centro Apprendimento' },
   'tab.learning.desc': {

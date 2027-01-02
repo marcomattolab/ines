@@ -75,6 +75,7 @@
   --tab-tic-tac-toe: #f472b6;
   --tab-documents: #34d399;
   --tab-trading: #f5c451;
+  --tab-didattica: #f97316;
 
   --accent-cyan: #56d9ff;
   --radius: 20px;
@@ -848,6 +849,7 @@ select:focus-visible,
   --tab-dev-agent: #8b5cf6;
   --tab-tic-tac-toe: #db2777;
   --tab-documents: #059669;
+  --tab-didattica: #ea580c;
 
   color-scheme: light;
 }
@@ -1222,4 +1224,54 @@ body.theme-light .hover\:bg-white\/10:hover {
 
 body.theme-light .hover\:bg-white\/5:hover {
   background: rgba(0, 0, 0, 0.03) !important;
+}
+
+/* ── Light theme: didattica tab ── */
+body.theme-light app-didattica-tab .text-white,
+body.theme-light app-didattica-tab .panel-title {
+  color: #111827 !important;
+}
+
+body.theme-light app-didattica-tab .text-zinc-300,
+body.theme-light app-didattica-tab .text-zinc-400 {
+  color: #4b5563 !important;
+}
+
+body.theme-light app-didattica-tab .text-blue-300 {
+  color: #1d4ed8 !important;
+}
+
+body.theme-light app-didattica-tab .text-green-300 {
+  color: #047857 !important;
+}
+
+body.theme-light app-didattica-tab .text-amber-300 {
+  color: #b45309 !important;
+}
+
+body.theme-light app-didattica-tab .text-rose-300 {
+  color: #be123c !important;
+}
+
+body.theme-light app-didattica-tab .text-purple-300 {
+  color: #6d28d9 !important;
+}
+
+body.theme-light app-didattica-tab .text-cyan-300 {
+  color: #0e7490 !important;
+}
+
+body.theme-light app-didattica-tab .bg-white\/5 {
+  background-color: rgba(0, 0, 0, 0.04) !important;
+}
+
+body.theme-light app-didattica-tab .bg-blue-400\/10,
+body.theme-light app-didattica-tab .bg-green-400\/10,
+body.theme-light app-didattica-tab .bg-amber-400\/10,
+body.theme-light app-didattica-tab .bg-rose-400\/10,
+body.theme-light app-didattica-tab .bg-purple-400\/10,
+body.theme-light app-didattica-tab .bg-cyan-400\/10,
+body.theme-light app-didattica-tab .bg-red-400\/10,
+body.theme-light app-didattica-tab .bg-zinc-400\/10 {
+  background-color: rgba(0, 0, 0, 0.05) !important;
 }

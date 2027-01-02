@@ -1,0 +1,1523 @@
+<div class="tab-panel-inner">
+  <div class="panel-header">
+    <div class="flex items-center gap-3">
+      <mat-icon fontIcon="cast_for_education" class="text-orange-400 scale-110"></mat-icon>
+      <div>
+        <div class="panel-title text-white">{{ i18n.t('tab.didattica.title') }}</div>
+        <div class="panel-desc text-zinc-400">{{ i18n.t('tab.didattica.desc') }}</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <label class="cursor-pointer" title="Importa un backup JSON">
+        <input
+          type="file"
+          accept=".json,application/json"
+          class="hidden"
+          (change)="importJson($event)"
+        />
+        <span
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-2)] text-xs font-medium text-[var(--text-1)] hover:bg-[var(--bg-3)] transition-colors"
+        >
+          <mat-icon fontIcon="upload" class="text-sm w-3.5 h-3.5"></mat-icon>
+          Importa
+        </span>
+      </label>
+      <app-button variant="ghost" size="sm" (onClick)="exportJson()" title="Esporta backup JSON">
+        <mat-icon fontIcon="download" class="text-sm w-3.5 h-3.5"></mat-icon>
+        Backup
+      </app-button>
+    </div>
+  </div>
+
+  <div class="hub">
+    <nav class="hub-nav">
+      @for (item of navItems; track item.id) {
+        <button
+          class="hub-chip"
+          [class.active]="view() === item.id"
+          [style.--chip-accent]="'var(--tab-didattica)'"
+          (click)="view.set(item.id)"
+        >
+          <mat-icon [fontIcon]="item.icon" class="text-sm w-4 h-4"></mat-icon>
+          {{ item.label }}
+        </button>
+      }
+    </nav>
+
+    <div class="hub-content">
+      @switch (view()) {
+        <!-- ══════════════ PANORAMICA ══════════════ -->
+        @case ('panoramica') {
+          <div class="flex-1 overflow-y-auto p-6 scrollbar-thin">
+            @if (!hasData()) {
+              <div class="empty-state">
+                <mat-icon
+                  fontIcon="cast_for_education"
+                  class="text-5xl text-orange-400/50"
+                  style="font-size: 48px; width: 48px; height: 48px"
+                ></mat-icon>
+                <h3 class="text-base font-bold font-[var(--font-ui)] mt-2 text-[var(--text-0)]">
+                  Benvenuto in Didattica
+                </h3>
+                <p class="empty-text">
+                  Organizza materie, classi, programmazioni, attività e materiale didattico per
+                  l'anno scolastico. Inizia creando una materia o una classe, oppure importa un
+                  backup JSON.
+                </p>
+                <div class="flex items-center gap-2 mt-2 flex-wrap justify-center">
+                  <app-button variant="primary" size="sm" (onClick)="openMateriaNew()">
+                    <mat-icon fontIcon="menu_book" class="text-sm w-3.5 h-3.5"></mat-icon>
+                    Nuova materia
+                  </app-button>
+                  <app-button variant="secondary" size="sm" (onClick)="openClasseNew()">
+                    <mat-icon fontIcon="groups" class="text-sm w-3.5 h-3.5"></mat-icon>
+                    Nuova classe
+                  </app-button>
+                  <label class="cursor-pointer">
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      class="hidden"
+                      (change)="importJson($event)"
+                    />
+                    <span
+                      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-2)] text-xs font-medium text-[var(--text-1)] hover:bg-[var(--bg-3)] transition-colors"
+                    >
+                      <mat-icon fontIcon="upload" class="text-sm w-3.5 h-3.5"></mat-icon>
+                      Importa backup
+                    </span>
+                  </label>
+                </div>
+              </div>
+            } @else {
+              <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+                <div class="stat-card">
+                  <span
+                    class="stat-icon"
+                    [style.color]="'#82b7ff'"
+                    [style.background]="'#82b7ff22'"
+                  >
+                    <mat-icon fontIcon="menu_book" class="text-base w-4 h-4"></mat-icon>
+                  </span>
+                  <span class="stat-value">{{ overview().materie }}</span>
+                  <span class="stat-label">Materie</span>
+                </div>
+                <div class="stat-card">
+                  <span
+                    class="stat-icon"
+                    [style.color]="'#5ee3b4'"
+                    [style.background]="'#5ee3b422'"
+                  >
+                    <mat-icon fontIcon="groups" class="text-base w-4 h-4"></mat-icon>
+                  </span>
+                  <span class="stat-value">{{ overview().classi }}</span>
+                  <span class="stat-label">Classi</span>
+                </div>
+                <div class="stat-card">
+                  <span
+                    class="stat-icon"
+                    [style.color]="'#ffd869'"
+                    [style.background]="'#ffd86922'"
+                  >
+                    <mat-icon fontIcon="event_note" class="text-base w-4 h-4"></mat-icon>
+                  </span>
+                  <span class="stat-value">{{ overview().programmazioni }}</span>
+                  <span class="stat-label">Programmazioni</span>
+                </div>
+                <div class="stat-card">
+                  <span
+                    class="stat-icon"
+                    [style.color]="'#ff7aa8'"
+                    [style.background]="'#ff7aa822'"
+                  >
+                    <mat-icon fontIcon="assignment" class="text-base w-4 h-4"></mat-icon>
+                  </span>
+                  <span class="stat-value">{{ overview().attivita }}</span>
+                  <span class="stat-label">
+                    Attività · {{ overview().attivitaAperte }} aperte
+                  </span>
+                </div>
+                <div class="stat-card">
+                  <span
+                    class="stat-icon"
+                    [style.color]="'#bf92ff'"
+                    [style.background]="'#bf92ff22'"
+                  >
+                    <mat-icon fontIcon="folder" class="text-base w-4 h-4"></mat-icon>
+                  </span>
+                  <span class="stat-value">{{ overview().materiali }}</span>
+                  <span class="stat-label">Materiali</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4 items-start">
+                <!-- Prossime scadenze -->
+                <div class="section-card">
+                  <div class="section-card-header">
+                    <mat-icon
+                      fontIcon="schedule"
+                      class="text-amber-300 text-base w-4 h-4"
+                    ></mat-icon>
+                    <span>Prossime scadenze</span>
+                  </div>
+                  @if (svc.prossimeScadenze().length === 0) {
+                    <p class="section-empty">
+                      Nessuna attività in scadenza. Aggiungine una dalla sezione
+                      <button
+                        class="text-[var(--accent-blue)] hover:underline"
+                        (click)="view.set('attivita')"
+                      >
+                        Attività</button
+                      >.
+                    </p>
+                  } @else {
+                    <div class="flex flex-col gap-2">
+                      @for (a of svc.prossimeScadenze(); track a.id) {
+                        <button class="scadenza-row" (click)="view.set('attivita')">
+                          <span class="scadenza-date">{{ formatDate(a.scadenza) }}</span>
+                          <span class="flex-1 min-w-0 text-left">
+                            <span class="block truncate text-[13px] text-[var(--text-0)]">{{
+                              a.titolo
+                            }}</span>
+                            <span class="block text-[11px] text-[var(--text-2)]"
+                              >{{ svc.nomeClasse(a.classeId) }} ·
+                              {{ svc.nomeMateria(a.materiaId) }}</span
+                            >
+                          </span>
+                          <span
+                            class="text-[9px] px-1.5 py-0.5 rounded-md font-medium {{
+                              statoClass(a.stato)
+                            }}"
+                            >{{ statoAttivitaLabels[a.stato] }}</span
+                          >
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+
+                <!-- Azioni rapide -->
+                <div class="section-card">
+                  <div class="section-card-header">
+                    <mat-icon fontIcon="bolt" class="text-accent-blue text-base w-4 h-4"></mat-icon>
+                    <span>Azioni rapide</span>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button class="quick-action" (click)="openMateriaNew()">
+                      <mat-icon fontIcon="add" class="text-sm w-4 h-4"></mat-icon>
+                      Nuova materia
+                    </button>
+                    <button class="quick-action" (click)="openClasseNew()">
+                      <mat-icon fontIcon="add" class="text-sm w-4 h-4"></mat-icon>
+                      Nuova classe
+                    </button>
+                    <button class="quick-action" (click)="openProgNew()">
+                      <mat-icon fontIcon="add" class="text-sm w-4 h-4"></mat-icon>
+                      Programmazione
+                    </button>
+                    <button class="quick-action" (click)="openAttNew()">
+                      <mat-icon fontIcon="add" class="text-sm w-4 h-4"></mat-icon>
+                      Attività
+                    </button>
+                    <button class="quick-action" (click)="openMatNew()">
+                      <mat-icon fontIcon="add" class="text-sm w-4 h-4"></mat-icon>
+                      Materiale
+                    </button>
+                    <button class="quick-action" (click)="view.set('attivita')">
+                      <mat-icon fontIcon="schedule" class="text-sm w-4 h-4"></mat-icon>
+                      Scadenze
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- ══════════════ MATERIE ══════════════ -->
+        @case ('materie') {
+          <div class="flex-1 flex flex-col overflow-hidden">
+            <div class="view-toolbar">
+              <span class="text-xs text-[var(--text-2)]"> {{ svc.countMaterie() }} materie </span>
+              <div class="flex-1"></div>
+              <button class="toolbar-btn" (click)="seedMaterieA041()">
+                <mat-icon fontIcon="auto_awesome" class="text-sm w-3.5 h-3.5"></mat-icon>
+                Materie A041
+              </button>
+              <app-button variant="primary" size="sm" (onClick)="openMateriaNew()">
+                <mat-icon fontIcon="add" class="text-sm w-3.5 h-3.5"></mat-icon>
+                Materia
+              </app-button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 scrollbar-thin">
+              @if (svc.materie().length === 0) {
+                <div class="empty-state">
+                  <mat-icon
+                    fontIcon="menu_book"
+                    class="text-4xl text-[var(--text-2)]"
+                    style="font-size: 36px; width: 36px; height: 36px"
+                  ></mat-icon>
+                  <h3 class="text-sm font-bold font-[var(--font-ui)] mt-2 text-[var(--text-0)]">
+                    Nessuna materia
+                  </h3>
+                  <p class="empty-text">
+                    Crea le materie che insegni, oppure carica le materie tipiche della classe A041.
+                  </p>
+                </div>
+              } @else {
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  @for (m of svc.materie(); track m.id) {
+                    <div class="entity-card">
+                      <div class="flex items-start gap-3">
+                        <span
+                          class="w-3 h-3 rounded-full mt-1.5 shrink-0"
+                          [style.background]="colorHex(m.colore)"
+                        ></span>
+                        <div class="flex-1 min-w-0">
+                          <div class="flex items-center gap-2">
+                            <h3 class="text-sm font-bold text-[var(--text-0)] truncate">
+                              {{ m.nome }}
+                            </h3>
+                            @if (m.codice) {
+                              <span
+                                class="text-[9px] font-mono px-1.5 py-0.5 rounded-md shrink-0"
+                                [style.color]="colorHex(m.colore)"
+                                [style.background]="colorBg(m.colore)"
+                                >{{ m.codice }}</span
+                              >
+                            }
+                          </div>
+                          @if (m.descrizione) {
+                            <p class="text-xs text-[var(--text-2)] mt-1 leading-snug break-words">
+                              {{ m.descrizione }}
+                            </p>
+                          }
+                          <div
+                            class="flex items-center gap-2 mt-2 text-[10px] text-[var(--text-2)]"
+                          >
+                            <span>{{ countProgForMateria(m.id) }} programmazioni</span>
+                            <span>·</span>
+                            <span>{{ countAttForMateria(m.id) }} attività</span>
+                            <span>·</span>
+                            <span>{{ countMatForMateria(m.id) }} materiali</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        class="flex items-center justify-end gap-1 mt-3 pt-2 border-t border-[var(--border)]"
+                      >
+                        <button class="icon-btn" title="Modifica" (click)="openMateriaEdit(m)">
+                          <mat-icon fontIcon="edit" class="text-sm w-4 h-4"></mat-icon>
+                        </button>
+                        <button
+                          class="icon-btn hover:!text-red-400"
+                          title="Elimina"
+                          (click)="askDeleteMateria(m)"
+                        >
+                          <mat-icon fontIcon="delete" class="text-sm w-4 h-4"></mat-icon>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- ══════════════ CLASSI ══════════════ -->
+        @case ('classi') {
+          <div class="flex-1 flex flex-col overflow-hidden">
+            <div class="view-toolbar">
+              <span class="text-xs text-[var(--text-2)]">{{ svc.countClassi() }} classi</span>
+              <div class="flex-1"></div>
+              <app-button variant="primary" size="sm" (onClick)="openClasseNew()">
+                <mat-icon fontIcon="add" class="text-sm w-3.5 h-3.5"></mat-icon>
+                Classe
+              </app-button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 scrollbar-thin">
+              @if (svc.classi().length === 0) {
+                <div class="empty-state">
+                  <mat-icon
+                    fontIcon="groups"
+                    class="text-4xl text-[var(--text-2)]"
+                    style="font-size: 36px; width: 36px; height: 36px"
+                  ></mat-icon>
+                  <h3 class="text-sm font-bold font-[var(--font-ui)] mt-2 text-[var(--text-0)]">
+                    Nessuna classe
+                  </h3>
+                  <p class="empty-text">Crea le classi a cui insegni durante l'anno scolastico.</p>
+                </div>
+              } @else {
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  @for (c of svc.classi(); track c.id) {
+                    <div class="entity-card">
+                      <div class="flex items-start gap-3">
+                        <span
+                          class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 bg-[var(--overlay-06)] text-[var(--text-0)] font-[var(--font-ui)] font-bold text-sm"
+                          >{{ c.nome }}</span
+                        >
+                        <div class="flex-1 min-w-0">
+                          <h3 class="text-sm font-bold text-[var(--text-0)] truncate">
+                            {{ c.nome }}
+                          </h3>
+                          @if (c.indirizzo) {
+                            <p class="text-xs text-[var(--text-2)] mt-0.5">{{ c.indirizzo }}</p>
+                          }
+                          @if (c.annoScolastico) {
+                            <p class="text-[10px] font-mono text-[var(--text-2)] mt-0.5">
+                              {{ c.annoScolastico }}
+                            </p>
+                          }
+                          <div
+                            class="flex items-center gap-2 mt-2 text-[10px] text-[var(--text-2)]"
+                          >
+                            <span>{{ countProgForClasse(c.id) }} programmazioni</span>
+                            <span>·</span>
+                            <span>{{ countAttForClasse(c.id) }} attività</span>
+                            <span>·</span>
+                            <span>{{ countMatForClasse(c.id) }} materiali</span>
+                          </div>
+                        </div>
+                      </div>
+                      <div
+                        class="flex items-center justify-end gap-1 mt-3 pt-2 border-t border-[var(--border)]"
+                      >
+                        <button class="icon-btn" title="Modifica" (click)="openClasseEdit(c)">
+                          <mat-icon fontIcon="edit" class="text-sm w-4 h-4"></mat-icon>
+                        </button>
+                        <button
+                          class="icon-btn hover:!text-red-400"
+                          title="Elimina"
+                          (click)="askDeleteClasse(c)"
+                        >
+                          <mat-icon fontIcon="delete" class="text-sm w-4 h-4"></mat-icon>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- ══════════════ PROGRAMMAZIONI ══════════════ -->
+        @case ('programmazioni') {
+          <div class="flex-1 flex flex-col overflow-hidden">
+            <div class="view-toolbar">
+              <select
+                class="toolbar-select"
+                [ngModel]="progFilterMateria()"
+                (ngModelChange)="progFilterMateria.set($event)"
+              >
+                <option [value]="0">Tutte le materie</option>
+                @for (m of svc.materie(); track m.id) {
+                  <option [value]="m.id">{{ m.nome }}</option>
+                }
+              </select>
+              <select
+                class="toolbar-select"
+                [ngModel]="progFilterClasse()"
+                (ngModelChange)="progFilterClasse.set($event)"
+              >
+                <option [value]="0">Tutte le classi</option>
+                @for (c of svc.classi(); track c.id) {
+                  <option [value]="c.id">{{ c.nome }}</option>
+                }
+              </select>
+              <div class="flex-1"></div>
+              <app-button variant="primary" size="sm" (onClick)="openProgNew()">
+                <mat-icon fontIcon="add" class="text-sm w-3.5 h-3.5"></mat-icon>
+                Programmazione
+              </app-button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 scrollbar-thin">
+              @if (progFiltrate().length === 0) {
+                <div class="empty-state">
+                  <mat-icon
+                    fontIcon="event_note"
+                    class="text-4xl text-[var(--text-2)]"
+                    style="font-size: 36px; width: 36px; height: 36px"
+                  ></mat-icon>
+                  <h3 class="text-sm font-bold font-[var(--font-ui)] mt-2 text-[var(--text-0)]">
+                    Nessuna programmazione
+                  </h3>
+                  <p class="empty-text">
+                    Crea la programmazione disciplinare per materia e classe: obiettivi, competenze,
+                    moduli e unità didattiche.
+                  </p>
+                </div>
+              } @else {
+                <div class="flex flex-col gap-2.5">
+                  @for (p of progFiltrate(); track p.id) {
+                    <div class="list-item" (click)="openProgDetail(p)">
+                      <span
+                        class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                        [style.background]="colorBg(svc.getMateria(p.materiaId)?.colore ?? 'blue')"
+                        [style.color]="colorHex(svc.getMateria(p.materiaId)?.colore ?? 'blue')"
+                      >
+                        <mat-icon fontIcon="event_note" class="text-base w-4 h-4"></mat-icon>
+                      </span>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2">
+                          <h3 class="text-[13px] font-semibold text-[var(--text-0)] truncate">
+                            {{ p.titolo }}
+                          </h3>
+                          <span
+                            class="text-[9px] font-mono px-1.5 py-0.5 rounded-md bg-white/5 text-[var(--text-2)] shrink-0"
+                          >
+                            {{ tipoProgLabels[p.tipo] }}
+                          </span>
+                        </div>
+                        <p class="text-[11px] text-[var(--text-2)] mt-0.5">
+                          {{ svc.nomeMateria(p.materiaId) }} · {{ svc.nomeClasse(p.classeId) }} ·
+                          {{ p.moduli.length }} moduli
+                        </p>
+                      </div>
+                      <span
+                        class="text-[10px] font-mono text-[var(--text-2)] shrink-0 hidden sm:block"
+                      >
+                        {{ formatCreatedAt(p.createdAt) }}
+                      </span>
+                      <button
+                        class="icon-btn"
+                        title="Modifica"
+                        (click)="openProgEdit(p); $event.stopPropagation()"
+                      >
+                        <mat-icon fontIcon="edit" class="text-sm w-4 h-4"></mat-icon>
+                      </button>
+                      <button
+                        class="icon-btn hover:!text-red-400"
+                        title="Elimina"
+                        (click)="askDeleteProg(p); $event.stopPropagation()"
+                      >
+                        <mat-icon fontIcon="delete" class="text-sm w-4 h-4"></mat-icon>
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- ══════════════ ATTIVITÀ ══════════════ -->
+        @case ('attivita') {
+          <div class="flex-1 flex flex-col overflow-hidden">
+            <div class="view-toolbar flex-wrap gap-y-2">
+              <div class="flex items-center gap-1">
+                <button
+                  class="chip-filter"
+                  [class.active]="attFilterTipo() === 'tutte'"
+                  (click)="attFilterTipo.set('tutte')"
+                >
+                  Tutte
+                </button>
+                <button
+                  class="chip-filter"
+                  [class.active]="attFilterTipo() === 'esercizio'"
+                  (click)="attFilterTipo.set('esercizio')"
+                >
+                  Esercizi
+                </button>
+                <button
+                  class="chip-filter"
+                  [class.active]="attFilterTipo() === 'compito'"
+                  (click)="attFilterTipo.set('compito')"
+                >
+                  Compiti
+                </button>
+                <button
+                  class="chip-filter"
+                  [class.active]="attFilterTipo() === 'verifica'"
+                  (click)="attFilterTipo.set('verifica')"
+                >
+                  Verifiche
+                </button>
+                <button
+                  class="chip-filter"
+                  [class.active]="attFilterTipo() === 'laboratorio'"
+                  (click)="attFilterTipo.set('laboratorio')"
+                >
+                  Laboratorio
+                </button>
+              </div>
+              <select
+                class="toolbar-select"
+                [ngModel]="attFilterStato()"
+                (ngModelChange)="attFilterStato.set($event)"
+              >
+                <option value="tutti">Tutti gli stati</option>
+                <option value="da-fare">Da fare</option>
+                <option value="in-corso">In corso</option>
+                <option value="fatto">Fatto</option>
+              </select>
+              <select
+                class="toolbar-select"
+                [ngModel]="attFilterMateria()"
+                (ngModelChange)="attFilterMateria.set($event)"
+              >
+                <option [value]="0">Tutte le materie</option>
+                @for (m of svc.materie(); track m.id) {
+                  <option [value]="m.id">{{ m.nome }}</option>
+                }
+              </select>
+              <select
+                class="toolbar-select"
+                [ngModel]="attFilterClasse()"
+                (ngModelChange)="attFilterClasse.set($event)"
+              >
+                <option [value]="0">Tutte le classi</option>
+                @for (c of svc.classi(); track c.id) {
+                  <option [value]="c.id">{{ c.nome }}</option>
+                }
+              </select>
+              <div class="flex-1"></div>
+              <app-button variant="primary" size="sm" (onClick)="openAttNew()">
+                <mat-icon fontIcon="add" class="text-sm w-3.5 h-3.5"></mat-icon>
+                Attività
+              </app-button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 scrollbar-thin">
+              @if (attivitaFiltrate().length === 0) {
+                <div class="empty-state">
+                  <mat-icon
+                    fontIcon="assignment"
+                    class="text-4xl text-[var(--text-2)]"
+                    style="font-size: 36px; width: 36px; height: 36px"
+                  ></mat-icon>
+                  <h3 class="text-sm font-bold font-[var(--font-ui)] mt-2 text-[var(--text-0)]">
+                    Nessuna attività
+                  </h3>
+                  <p class="empty-text">
+                    Aggiungi esercizi, compiti, verifiche e attività di laboratorio.
+                  </p>
+                </div>
+              } @else {
+                <div class="flex flex-col gap-2.5">
+                  @for (a of attivitaFiltrate(); track a.id) {
+                    <div class="list-item" [class.opacity-60]="a.stato === 'fatto'">
+                      <span
+                        class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                        [style.background]="colorBg(svc.getMateria(a.materiaId)?.colore ?? 'blue')"
+                        [style.color]="colorHex(svc.getMateria(a.materiaId)?.colore ?? 'blue')"
+                      >
+                        <mat-icon
+                          [fontIcon]="tipoAttivitaIcon(a.tipo)"
+                          class="text-base w-4 h-4"
+                        ></mat-icon>
+                      </span>
+                      <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2">
+                          <h3
+                            class="text-[13px] font-semibold text-[var(--text-0)] truncate"
+                            [class.line-through]="a.stato === 'fatto'"
+                          >
+                            {{ a.titolo }}
+                          </h3>
+                          <span
+                            class="text-[9px] px-1.5 py-0.5 rounded-md font-medium shrink-0 {{
+                              tipoAttivitaClass(a.tipo)
+                            }}"
+                            >{{ tipoAttivitaLabels[a.tipo] }}</span
+                          >
+                        </div>
+                        @if (a.descrizione) {
+                          <p class="text-[11px] text-[var(--text-2)] mt-0.5 truncate">
+                            {{ a.descrizione }}
+                          </p>
+                        }
+                        <div class="flex items-center gap-2 mt-1 flex-wrap">
+                          <span class="text-[11px] text-[var(--text-2)]"
+                            >{{ svc.nomeMateria(a.materiaId) }} ·
+                            {{ svc.nomeClasse(a.classeId) }}</span
+                          >
+                          @if (a.scadenza) {
+                            <span
+                              class="text-[10px] font-mono px-1.5 py-0.5 rounded-md"
+                              [class.bg-red-400/10]="isOverdue(a.scadenza) && a.stato !== 'fatto'"
+                              [class.text-red-400]="isOverdue(a.scadenza) && a.stato !== 'fatto'"
+                              [class.bg-white/5]="!isOverdue(a.scadenza) || a.stato === 'fatto'"
+                              [class.text-[var(--text-2)]]="
+                                !isOverdue(a.scadenza) || a.stato === 'fatto'
+                              "
+                              >{{ formatDate(a.scadenza) }}</span
+                            >
+                          }
+                          @for (t of a.tags; track $index) {
+                            <span
+                              class="text-[9px] font-mono px-1.5 py-0.5 rounded-md bg-white/5 text-[var(--text-2)]"
+                              >#{{ t }}</span
+                            >
+                          }
+                        </div>
+                      </div>
+                      <button
+                        class="text-[9px] px-2 py-1 rounded-md font-medium shrink-0 cursor-pointer {{
+                          statoClass(a.stato)
+                        }}"
+                        [title]="
+                          'Stato: ' + statoAttivitaLabels[a.stato] + ' (clicca per cambiare)'
+                        "
+                        (click)="cycleStato(a)"
+                      >
+                        {{ statoAttivitaLabels[a.stato] }}
+                      </button>
+                      <button class="icon-btn" title="Modifica" (click)="openAttEdit(a)">
+                        <mat-icon fontIcon="edit" class="text-sm w-4 h-4"></mat-icon>
+                      </button>
+                      <button
+                        class="icon-btn hover:!text-red-400"
+                        title="Elimina"
+                        (click)="askDeleteAtt(a)"
+                      >
+                        <mat-icon fontIcon="delete" class="text-sm w-4 h-4"></mat-icon>
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- ══════════════ MATERIALE ══════════════ -->
+        @case ('materiali') {
+          <div class="flex-1 flex flex-col overflow-hidden">
+            <div class="view-toolbar flex-wrap gap-y-2">
+              <div class="flex items-center gap-1">
+                <button
+                  class="chip-filter"
+                  [class.active]="matFilterTipo() === 'tutti'"
+                  (click)="matFilterTipo.set('tutti')"
+                >
+                  Tutti
+                </button>
+                <button
+                  class="chip-filter"
+                  [class.active]="matFilterTipo() === 'appunti'"
+                  (click)="matFilterTipo.set('appunti')"
+                >
+                  Appunti
+                </button>
+                <button
+                  class="chip-filter"
+                  [class.active]="matFilterTipo() === 'eserciziario'"
+                  (click)="matFilterTipo.set('eserciziario')"
+                >
+                  Eserciziari
+                </button>
+                <button
+                  class="chip-filter"
+                  [class.active]="matFilterTipo() === 'codice'"
+                  (click)="matFilterTipo.set('codice')"
+                >
+                  Codice
+                </button>
+                <button
+                  class="chip-filter"
+                  [class.active]="matFilterTipo() === 'link'"
+                  (click)="matFilterTipo.set('link')"
+                >
+                  Link
+                </button>
+                <button
+                  class="chip-filter"
+                  [class.active]="matFilterTipo() === 'pdf'"
+                  (click)="matFilterTipo.set('pdf')"
+                >
+                  PDF
+                </button>
+              </div>
+              <select
+                class="toolbar-select"
+                [ngModel]="matFilterMateria()"
+                (ngModelChange)="matFilterMateria.set($event)"
+              >
+                <option [value]="0">Tutte le materie</option>
+                @for (m of svc.materie(); track m.id) {
+                  <option [value]="m.id">{{ m.nome }}</option>
+                }
+              </select>
+              <select
+                class="toolbar-select"
+                [ngModel]="matFilterClasse()"
+                (ngModelChange)="matFilterClasse.set($event)"
+              >
+                <option [value]="0">Tutte le classi</option>
+                @for (c of svc.classi(); track c.id) {
+                  <option [value]="c.id">{{ c.nome }}</option>
+                }
+              </select>
+              <div class="flex-1"></div>
+              <app-button variant="primary" size="sm" (onClick)="openMatNew()">
+                <mat-icon fontIcon="add" class="text-sm w-3.5 h-3.5"></mat-icon>
+                Materiale
+              </app-button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 scrollbar-thin">
+              @if (materialiFiltrati().length === 0) {
+                <div class="empty-state">
+                  <mat-icon
+                    fontIcon="folder"
+                    class="text-4xl text-[var(--text-2)]"
+                    style="font-size: 36px; width: 36px; height: 36px"
+                  ></mat-icon>
+                  <h3 class="text-sm font-bold font-[var(--font-ui)] mt-2 text-[var(--text-0)]">
+                    Nessun materiale
+                  </h3>
+                  <p class="empty-text">
+                    Salva appunti, eserciziari, snippet di codice, link e dispense di
+                    programmazione.
+                  </p>
+                </div>
+              } @else {
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  @for (m of materialiFiltrati(); track m.id) {
+                    <div class="entity-card cursor-pointer" (click)="openMatDetail(m)">
+                      <div class="flex items-start gap-2.5">
+                        <span
+                          class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
+                          [style.background]="
+                            colorBg(svc.getMateria(m.materiaId)?.colore ?? 'blue')
+                          "
+                          [style.color]="colorHex(svc.getMateria(m.materiaId)?.colore ?? 'blue')"
+                        >
+                          <mat-icon
+                            [fontIcon]="tipoMaterialeIcon(m.tipo)"
+                            class="text-base w-4 h-4"
+                          ></mat-icon>
+                        </span>
+                        <div class="flex-1 min-w-0">
+                          <div class="flex items-center gap-2">
+                            <h3 class="text-[13px] font-semibold text-[var(--text-0)] truncate">
+                              {{ m.titolo }}
+                            </h3>
+                            <span
+                              class="text-[9px] px-1.5 py-0.5 rounded-md font-medium shrink-0 {{
+                                tipoMaterialeClass(m.tipo)
+                              }}"
+                              >{{ tipoMaterialeLabels[m.tipo] }}</span
+                            >
+                          </div>
+                          <p class="text-[11px] text-[var(--text-2)] mt-0.5">
+                            {{ svc.nomeMateria(m.materiaId) }} · {{ svc.nomeClasse(m.classeId) }}
+                          </p>
+                          @if (m.contenuto) {
+                            <p
+                              class="text-[11px] text-[var(--text-2)] mt-1.5 line-clamp-2 leading-snug break-words"
+                            >
+                              {{ m.contenuto }}
+                            </p>
+                          }
+                        </div>
+                      </div>
+                      <div
+                        class="flex items-center justify-end gap-1 mt-3 pt-2 border-t border-[var(--border)]"
+                        (click)="$event.stopPropagation()"
+                      >
+                        <button class="icon-btn" title="Modifica" (click)="openMatEdit(m)">
+                          <mat-icon fontIcon="edit" class="text-sm w-4 h-4"></mat-icon>
+                        </button>
+                        <button
+                          class="icon-btn hover:!text-red-400"
+                          title="Elimina"
+                          (click)="askDeleteMat(m)"
+                        >
+                          <mat-icon fontIcon="delete" class="text-sm w-4 h-4"></mat-icon>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      }
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ MODAL MATERIA ══════════════════════════ -->
+@if (materiaModal()) {
+  <div class="modal-overlay" (click)="materiaModal.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <span>{{ editingMateriaId() !== null ? 'Modifica materia' : 'Nuova materia' }}</span>
+        <button class="modal-close" (click)="materiaModal.set(false)">
+          <mat-icon fontIcon="close" class="text-sm w-4 h-4"></mat-icon>
+        </button>
+      </div>
+      <div class="modal-body flex flex-col gap-3">
+        <label class="field">
+          <span class="field-label">Nome *</span>
+          <input
+            class="field-input"
+            placeholder="es. Informatica"
+            [ngModel]="mNome()"
+            (ngModelChange)="mNome.set($event)"
+          />
+        </label>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="field">
+            <span class="field-label">Codice</span>
+            <input
+              class="field-input"
+              placeholder="es. INF"
+              [ngModel]="mCodice()"
+              (ngModelChange)="mCodice.set($event)"
+            />
+          </label>
+          <label class="field">
+            <span class="field-label">Colore</span>
+            <div class="flex items-center gap-1.5 flex-wrap mt-1">
+              @for (col of colori; track col.key) {
+                <button
+                  type="button"
+                  class="color-dot"
+                  [style.background]="col.hex"
+                  [class.ring-2]="mColore() === col.key"
+                  [class.ring-offset-2]="mColore() === col.key"
+                  [class.ring-offset-[var(--bg-1)]]="mColore() === col.key"
+                  [title]="col.label"
+                  (click)="mColore.set(col.key)"
+                ></button>
+              }
+            </div>
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">Descrizione</span>
+          <textarea
+            class="field-input resize-none"
+            rows="2"
+            placeholder="Argomenti, linguaggi, finalità…"
+            [ngModel]="mDescrizione()"
+            (ngModelChange)="mDescrizione.set($event)"
+          ></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <app-button variant="secondary" size="sm" (onClick)="materiaModal.set(false)">
+          Annulla
+        </app-button>
+        <app-button variant="primary" size="sm" (onClick)="saveMateria()">Salva</app-button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════ MODAL CLASSE ══════════════════════════ -->
+@if (classeModal()) {
+  <div class="modal-overlay" (click)="classeModal.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <span>{{ editingClasseId() !== null ? 'Modifica classe' : 'Nuova classe' }}</span>
+        <button class="modal-close" (click)="classeModal.set(false)">
+          <mat-icon fontIcon="close" class="text-sm w-4 h-4"></mat-icon>
+        </button>
+      </div>
+      <div class="modal-body flex flex-col gap-3">
+        <div class="grid grid-cols-2 gap-3">
+          <label class="field">
+            <span class="field-label">Nome *</span>
+            <input
+              class="field-input"
+              placeholder="es. 3A"
+              [ngModel]="cNome()"
+              (ngModelChange)="cNome.set($event)"
+            />
+          </label>
+          <label class="field">
+            <span class="field-label">Anno scolastico</span>
+            <input
+              class="field-input"
+              placeholder="es. 2025/2026"
+              [ngModel]="cAnno()"
+              (ngModelChange)="cAnno.set($event)"
+            />
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">Indirizzo</span>
+          <input
+            class="field-input"
+            placeholder="es. Informatica"
+            [ngModel]="cIndirizzo()"
+            (ngModelChange)="cIndirizzo.set($event)"
+          />
+        </label>
+        <label class="field">
+          <span class="field-label">Descrizione</span>
+          <textarea
+            class="field-input resize-none"
+            rows="2"
+            placeholder="Note sulla classe…"
+            [ngModel]="cDescrizione()"
+            (ngModelChange)="cDescrizione.set($event)"
+          ></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <app-button variant="secondary" size="sm" (onClick)="classeModal.set(false)">
+          Annulla
+        </app-button>
+        <app-button variant="primary" size="sm" (onClick)="saveClasse()">Salva</app-button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════ MODAL PROGRAMMAZIONE ══════════════════════════ -->
+@if (progModal()) {
+  <div class="modal-overlay" (click)="progModal.set(false)">
+    <div class="modal-card modal-lg" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <span>{{
+          editingProgId() !== null ? 'Modifica programmazione' : 'Nuova programmazione'
+        }}</span>
+        <button class="modal-close" (click)="progModal.set(false)">
+          <mat-icon fontIcon="close" class="text-sm w-4 h-4"></mat-icon>
+        </button>
+      </div>
+      <div class="modal-body flex flex-col gap-3">
+        <div class="grid grid-cols-3 gap-3">
+          <label class="field">
+            <span class="field-label">Materia *</span>
+            <select
+              class="field-input"
+              [ngModel]="pMateriaId()"
+              (ngModelChange)="pMateriaId.set($event)"
+            >
+              @for (m of svc.materie(); track m.id) {
+                <option [value]="m.id">{{ m.nome }}</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Classe *</span>
+            <select
+              class="field-input"
+              [ngModel]="pClasseId()"
+              (ngModelChange)="pClasseId.set($event)"
+            >
+              @for (c of svc.classi(); track c.id) {
+                <option [value]="c.id">{{ c.nome }}</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Tipo</span>
+            <select class="field-input" [ngModel]="pTipo()" (ngModelChange)="pTipo.set($event)">
+              <option value="annuale">Annuale</option>
+              <option value="uda">UDA</option>
+              <option value="educazione-civica">Educazione civica</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">Titolo *</span>
+          <input
+            class="field-input"
+            placeholder="es. Programmazione annuale di Informatica"
+            [ngModel]="pTitolo()"
+            (ngModelChange)="pTitolo.set($event)"
+          />
+        </label>
+        <label class="field">
+          <span class="field-label">Obiettivi didattici e formativi</span>
+          <textarea
+            class="field-input resize-none"
+            rows="2"
+            [ngModel]="pObiettivi()"
+            (ngModelChange)="pObiettivi.set($event)"
+          ></textarea>
+        </label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label class="field">
+            <span class="field-label">Competenze</span>
+            <textarea
+              class="field-input resize-none"
+              rows="2"
+              [ngModel]="pCompetenze()"
+              (ngModelChange)="pCompetenze.set($event)"
+            ></textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">Conoscenze</span>
+            <textarea
+              class="field-input resize-none"
+              rows="2"
+              [ngModel]="pConoscenze()"
+              (ngModelChange)="pConoscenze.set($event)"
+            ></textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">Abilità</span>
+            <textarea
+              class="field-input resize-none"
+              rows="2"
+              [ngModel]="pAbilita()"
+              (ngModelChange)="pAbilita.set($event)"
+            ></textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">Prerequisiti</span>
+            <textarea
+              class="field-input resize-none"
+              rows="2"
+              [ngModel]="pPrerequisiti()"
+              (ngModelChange)="pPrerequisiti.set($event)"
+            ></textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">Metodologie didattiche</span>
+            <textarea
+              class="field-input resize-none"
+              rows="2"
+              [ngModel]="pMetodologie()"
+              (ngModelChange)="pMetodologie.set($event)"
+            ></textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">Criteri e griglie di valutazione</span>
+            <textarea
+              class="field-input resize-none"
+              rows="2"
+              [ngModel]="pVerifica()"
+              (ngModelChange)="pVerifica.set($event)"
+            ></textarea>
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">Recupero, consolidamento e potenziamento</span>
+          <textarea
+            class="field-input resize-none"
+            rows="2"
+            [ngModel]="pRecupero()"
+            (ngModelChange)="pRecupero.set($event)"
+          ></textarea>
+        </label>
+
+        <!-- Moduli -->
+        <div class="field">
+          <div class="flex items-center justify-between mb-2">
+            <span class="field-label">Moduli e unità didattiche</span>
+            <button class="toolbar-btn" (click)="addModulo()">
+              <mat-icon fontIcon="add" class="text-sm w-3.5 h-3.5"></mat-icon>
+              Modulo
+            </button>
+          </div>
+          @if (pModuli().length === 0) {
+            <p class="text-[11px] text-[var(--text-2)] italic">
+              Nessun modulo. Aggiungi i contenuti suddivisi per moduli.
+            </p>
+          } @else {
+            <div class="flex flex-col gap-2">
+              @for (mod of pModuli(); track mod.id) {
+                <div class="modulo-row">
+                  <div class="flex items-center gap-2">
+                    <span class="text-[10px] font-mono text-[var(--text-2)] shrink-0"
+                      >{{ $index + 1 }}.</span
+                    >
+                    <input
+                      class="field-input"
+                      placeholder="Titolo del modulo"
+                      [ngModel]="mod.titolo"
+                      (ngModelChange)="setModuloTitolo(mod.id, $event)"
+                    />
+                    <button class="icon-btn hover:!text-red-400" (click)="removeModulo(mod.id)">
+                      <mat-icon fontIcon="close" class="text-sm w-4 h-4"></mat-icon>
+                    </button>
+                  </div>
+                  <textarea
+                    class="field-input resize-none"
+                    rows="2"
+                    placeholder="Unità didattiche (una per riga)"
+                    [ngModel]="mod.unita"
+                    (ngModelChange)="setModuloUnita(mod.id, $event)"
+                  ></textarea>
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+      <div class="modal-footer">
+        <app-button variant="secondary" size="sm" (onClick)="progModal.set(false)">
+          Annulla
+        </app-button>
+        <app-button variant="primary" size="sm" (onClick)="saveProg()">Salva</app-button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════ MODAL ATTIVITÀ ══════════════════════════ -->
+@if (attModal()) {
+  <div class="modal-overlay" (click)="attModal.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <span>{{ editingAttId() !== null ? 'Modifica attività' : 'Nuova attività' }}</span>
+        <button class="modal-close" (click)="attModal.set(false)">
+          <mat-icon fontIcon="close" class="text-sm w-4 h-4"></mat-icon>
+        </button>
+      </div>
+      <div class="modal-body flex flex-col gap-3">
+        <label class="field">
+          <span class="field-label">Titolo *</span>
+          <input
+            class="field-input"
+            placeholder="es. Esercizio sui cicli in Python"
+            [ngModel]="aTitolo()"
+            (ngModelChange)="aTitolo.set($event)"
+          />
+        </label>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <label class="field">
+            <span class="field-label">Tipo</span>
+            <select class="field-input" [ngModel]="aTipo()" (ngModelChange)="aTipo.set($event)">
+              <option value="esercizio">Esercizio</option>
+              <option value="compito">Compito</option>
+              <option value="verifica">Verifica</option>
+              <option value="laboratorio">Laboratorio</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Stato</span>
+            <select class="field-input" [ngModel]="aStato()" (ngModelChange)="aStato.set($event)">
+              <option value="da-fare">Da fare</option>
+              <option value="in-corso">In corso</option>
+              <option value="fatto">Fatto</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Materia *</span>
+            <select
+              class="field-input"
+              [ngModel]="aMateriaId()"
+              (ngModelChange)="aMateriaId.set($event)"
+            >
+              @for (m of svc.materie(); track m.id) {
+                <option [value]="m.id">{{ m.nome }}</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Classe *</span>
+            <select
+              class="field-input"
+              [ngModel]="aClasseId()"
+              (ngModelChange)="aClasseId.set($event)"
+            >
+              @for (c of svc.classi(); track c.id) {
+                <option [value]="c.id">{{ c.nome }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">Scadenza</span>
+          <input
+            type="date"
+            class="field-input [color-scheme:dark]"
+            [ngModel]="aScadenza()"
+            (ngModelChange)="aScadenza.set($event)"
+          />
+        </label>
+        <label class="field">
+          <span class="field-label">Descrizione / consegna</span>
+          <textarea
+            class="field-input resize-none"
+            rows="3"
+            placeholder="Testo dell'esercizio o della consegna…"
+            [ngModel]="aDescrizione()"
+            (ngModelChange)="aDescrizione.set($event)"
+          ></textarea>
+        </label>
+        <label class="field">
+          <span class="field-label">Tag</span>
+          <input
+            class="field-input"
+            placeholder="es. python, cicli, funzioni"
+            [ngModel]="aTags()"
+            (ngModelChange)="aTags.set($event)"
+          />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <app-button variant="secondary" size="sm" (onClick)="attModal.set(false)">
+          Annulla
+        </app-button>
+        <app-button variant="primary" size="sm" (onClick)="saveAtt()">Salva</app-button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════ MODAL MATERIALE ══════════════════════════ -->
+@if (matModal()) {
+  <div class="modal-overlay" (click)="matModal.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <span>{{ editingMatId() !== null ? 'Modifica materiale' : 'Nuovo materiale' }}</span>
+        <button class="modal-close" (click)="matModal.set(false)">
+          <mat-icon fontIcon="close" class="text-sm w-4 h-4"></mat-icon>
+        </button>
+      </div>
+      <div class="modal-body flex flex-col gap-3">
+        <label class="field">
+          <span class="field-label">Titolo *</span>
+          <input
+            class="field-input"
+            placeholder="es. Dispensa sui cicli"
+            [ngModel]="matTitolo()"
+            (ngModelChange)="matTitolo.set($event)"
+          />
+        </label>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <label class="field">
+            <span class="field-label">Tipo</span>
+            <select class="field-input" [ngModel]="matTipo()" (ngModelChange)="matTipo.set($event)">
+              <option value="appunti">Appunti</option>
+              <option value="eserciziario">Eserciziario</option>
+              <option value="codice">Codice</option>
+              <option value="link">Link</option>
+              <option value="pdf">PDF</option>
+              <option value="altro">Altro</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Materia *</span>
+            <select
+              class="field-input"
+              [ngModel]="matMateriaId()"
+              (ngModelChange)="matMateriaId.set($event)"
+            >
+              @for (m of svc.materie(); track m.id) {
+                <option [value]="m.id">{{ m.nome }}</option>
+              }
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">Classe *</span>
+            <select
+              class="field-input"
+              [ngModel]="matClasseId()"
+              (ngModelChange)="matClasseId.set($event)"
+            >
+              @for (c of svc.classi(); track c.id) {
+                <option [value]="c.id">{{ c.nome }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">Contenuto</span>
+          <textarea
+            class="field-input resize-none font-mono text-[12px]"
+            rows="6"
+            placeholder="Appunti, codice sorgente, URL o testo libero…"
+            [ngModel]="matContenuto()"
+            (ngModelChange)="matContenuto.set($event)"
+          ></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <app-button variant="secondary" size="sm" (onClick)="matModal.set(false)">
+          Annulla
+        </app-button>
+        <app-button variant="primary" size="sm" (onClick)="saveMat()">Salva</app-button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════ DETTAGLIO PROGRAMMAZIONE ══════════════════════════ -->
+@if (detailProgId() !== null) {
+  @let p = svc.getProgrammazione(detailProgId()!)!;
+  <div class="modal-overlay" (click)="detailProgId.set(null)">
+    <div class="modal-card modal-lg" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="flex items-center gap-2 min-w-0">
+          <mat-icon
+            fontIcon="event_note"
+            class="text-base w-4 h-4 shrink-0"
+            [style.color]="colorHex(svc.getMateria(p.materiaId)?.colore ?? 'blue')"
+          ></mat-icon>
+          <span class="truncate">{{ p.titolo }}</span>
+        </div>
+        <button class="modal-close" (click)="detailProgId.set(null)">
+          <mat-icon fontIcon="close" class="text-sm w-4 h-4"></mat-icon>
+        </button>
+      </div>
+      <div class="modal-body overflow-y-auto">
+        <div class="flex items-center gap-2 text-[11px] text-[var(--text-2)] mb-4">
+          <span class="text-[9px] px-1.5 py-0.5 rounded-md bg-white/5">{{
+            tipoProgLabels[p.tipo]
+          }}</span>
+          <span>{{ svc.nomeMateria(p.materiaId) }}</span>
+          <span>·</span>
+          <span>{{ svc.nomeClasse(p.classeId) }}</span>
+          <span>·</span>
+          <span class="font-mono">{{ formatCreatedAt(p.createdAt) }}</span>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          @if (p.obiettivi) {
+            <div class="detail-section">
+              <span class="detail-label">Obiettivi</span>
+              <p class="detail-text">{{ p.obiettivi }}</p>
+            </div>
+          }
+          @if (p.competenze) {
+            <div class="detail-section">
+              <span class="detail-label">Competenze</span>
+              <p class="detail-text">{{ p.competenze }}</p>
+            </div>
+          }
+          @if (p.conoscenze) {
+            <div class="detail-section">
+              <span class="detail-label">Conoscenze</span>
+              <p class="detail-text">{{ p.conoscenze }}</p>
+            </div>
+          }
+          @if (p.abilita) {
+            <div class="detail-section">
+              <span class="detail-label">Abilità</span>
+              <p class="detail-text">{{ p.abilita }}</p>
+            </div>
+          }
+          @if (p.prerequisiti) {
+            <div class="detail-section">
+              <span class="detail-label">Prerequisiti</span>
+              <p class="detail-text">{{ p.prerequisiti }}</p>
+            </div>
+          }
+          @if (p.metodologie) {
+            <div class="detail-section">
+              <span class="detail-label">Metodologie</span>
+              <p class="detail-text">{{ p.metodologie }}</p>
+            </div>
+          }
+          @if (p.verifica) {
+            <div class="detail-section">
+              <span class="detail-label">Criteri e griglie di valutazione</span>
+              <p class="detail-text">{{ p.verifica }}</p>
+            </div>
+          }
+          @if (p.recupero) {
+            <div class="detail-section">
+              <span class="detail-label">Recupero e potenziamento</span>
+              <p class="detail-text">{{ p.recupero }}</p>
+            </div>
+          }
+          @if (p.moduli.length > 0) {
+            <div class="detail-section">
+              <span class="detail-label">Moduli e unità didattiche</span>
+              <div class="flex flex-col gap-2">
+                @for (mod of p.moduli; track mod.id; let i = $index) {
+                  <div class="detail-modulo">
+                    <span class="text-[12px] font-semibold text-[var(--text-0)]"
+                      >{{ i + 1 }}. {{ mod.titolo }}</span
+                    >
+                    @if (mod.unita) {
+                      <p class="detail-text mt-0.5">{{ mod.unita }}</p>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+      <div class="modal-footer">
+        <app-button
+          variant="secondary"
+          size="sm"
+          (onClick)="openProgEdit(p); detailProgId.set(null)"
+        >
+          <mat-icon fontIcon="edit" class="text-sm w-3.5 h-3.5"></mat-icon>
+          Modifica
+        </app-button>
+        <app-button variant="primary" size="sm" (onClick)="detailProgId.set(null)">
+          Chiudi
+        </app-button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════ DETTAGLIO MATERIALE ══════════════════════════ -->
+@if (detailMatId() !== null) {
+  @let m = svc.materiali().find((x) => x.id === detailMatId())!;
+  <div class="modal-overlay" (click)="detailMatId.set(null)">
+    <div class="modal-card modal-lg" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="flex items-center gap-2 min-w-0">
+          <mat-icon
+            [fontIcon]="tipoMaterialeIcon(m.tipo)"
+            class="text-base w-4 h-4 shrink-0"
+            [style.color]="colorHex(svc.getMateria(m.materiaId)?.colore ?? 'blue')"
+          ></mat-icon>
+          <span class="truncate">{{ m.titolo }}</span>
+        </div>
+        <button class="modal-close" (click)="detailMatId.set(null)">
+          <mat-icon fontIcon="close" class="text-sm w-4 h-4"></mat-icon>
+        </button>
+      </div>
+      <div class="modal-body overflow-y-auto">
+        <div class="flex items-center gap-2 text-[11px] text-[var(--text-2)] mb-4">
+          <span class="text-[9px] px-1.5 py-0.5 rounded-md {{ tipoMaterialeClass(m.tipo) }}">{{
+            tipoMaterialeLabels[m.tipo]
+          }}</span>
+          <span>{{ svc.nomeMateria(m.materiaId) }}</span>
+          <span>·</span>
+          <span>{{ svc.nomeClasse(m.classeId) }}</span>
+        </div>
+        @if (m.contenuto) {
+          <div class="detail-code">
+            <button
+              class="icon-btn absolute top-2 right-2"
+              title="Copia"
+              (click)="copyText(m.contenuto)"
+            >
+              <mat-icon fontIcon="content_copy" class="text-sm w-4 h-4"></mat-icon>
+            </button>
+            <pre class="whitespace-pre-wrap break-words">{{ m.contenuto }}</pre>
+          </div>
+        } @else {
+          <p class="text-sm text-[var(--text-2)] italic">Nessun contenuto.</p>
+        }
+      </div>
+      <div class="modal-footer">
+        <app-button variant="secondary" size="sm" (onClick)="openMatEdit(m); detailMatId.set(null)">
+          <mat-icon fontIcon="edit" class="text-sm w-3.5 h-3.5"></mat-icon>
+          Modifica
+        </app-button>
+        <app-button variant="primary" size="sm" (onClick)="detailMatId.set(null)">
+          Chiudi
+        </app-button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (confirmOpen()) {
+  <app-confirm-dialog
+    [title]="confirmTitle()"
+    [message]="confirmMessage()"
+    confirmLabel="Elimina"
+    [danger]="true"
+    (confirm)="runConfirm()"
+    (cancel)="cancelConfirm()"
+  />
+}

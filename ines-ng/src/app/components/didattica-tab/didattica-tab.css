@@ -164,43 +164,84 @@
   transform: scale(1.15);
 }
 
-/* ── Percorso (timeline) ───────────────────────────────────────────────── */
+/* ── Percorso (timeline orizzontale) ──────────────────────────────────── */
 
 .percorso {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 4px 2px 12px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  align-items: stretch;
 }
 
 .percorso-month {
-  position: relative;
-  padding-left: 22px;
-  border-left: 1px solid var(--border);
-  margin-left: 8px;
+  min-width: 230px;
+  max-width: 300px;
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-1);
+  overflow: hidden;
 }
 
 .percorso-month-label {
+  padding: 8px 12px;
   font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--accent-blue);
-  margin-bottom: 8px;
+  background: var(--overlay-03);
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.percorso-month-label::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--accent-blue);
+}
+
+.percorso-items {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
 }
 
 .percorso-node {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 0;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: var(--overlay-02);
+  border: 1px solid transparent;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.percorso-node:hover {
+  border-color: var(--border);
+  background: var(--overlay-04);
 }
 
 .percorso-dot {
-  position: absolute;
-  left: -9px;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -208,6 +249,8 @@
   background: var(--bg-3);
   border: 1px solid var(--border);
   color: var(--text-2);
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .percorso-dot.doc {

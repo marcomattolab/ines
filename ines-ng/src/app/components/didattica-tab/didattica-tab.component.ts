@@ -86,6 +86,19 @@ export class DidatticaTabComponent {
   // ── Navigazione ────────────────────────────────────────────────────────
 
   readonly view = signal<View>('panoramica');
+  readonly helpOpen = signal(false);
+
+  openHelp() {
+    this.helpOpen.set(true);
+  }
+
+  loadDemo() {
+    if (this.svc.loadDemoData()) {
+      this.toast.success('Dati di esempio caricati');
+    } else {
+      this.toast.show('Dati già presenti — nessuna modifica');
+    }
+  }
 
   readonly navItems: { id: View; icon: string; label: string }[] = [
     { id: 'panoramica', icon: 'dashboard', label: 'Panoramica' },
@@ -399,6 +412,8 @@ export class DidatticaTabComponent {
     attivita: this.svc.countAttivita(),
     attivitaAperte: this.svc.attivitaAperte(),
     materiali: this.svc.countMateriali(),
+    documenti: this.svc.countDocumenti(),
+    piani: this.svc.countPiani(),
   }));
 
   readonly hasData = computed(
@@ -408,7 +423,8 @@ export class DidatticaTabComponent {
       this.svc.countProgrammazioni() > 0 ||
       this.svc.countAttivita() > 0 ||
       this.svc.countMateriali() > 0 ||
-      this.svc.countPiani() > 0,
+      this.svc.countPiani() > 0 ||
+      this.svc.countDocumenti() > 0,
   );
 
   // ── Computed: liste filtrate ───────────────────────────────────────────

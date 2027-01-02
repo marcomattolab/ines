@@ -272,4 +272,22 @@ describe('DidatticaService', () => {
     service.deleteDocumento(d.id);
     expect(service.countDocumenti()).toBe(0);
   });
+
+  it('loads demo data only when empty', () => {
+    expect(service.loadDemoData()).toBe(true);
+    expect(service.countMaterie()).toBe(4);
+    expect(service.countClassi()).toBe(3);
+    expect(service.countProgrammazioni()).toBe(2);
+    expect(service.countAttivita()).toBe(4);
+    expect(service.countMateriali()).toBe(2);
+    expect(service.countPiani()).toBe(1);
+    expect(service.countDocumenti()).toBe(3);
+
+    const multi = service.classi().find((c) => c.materieIds.length > 1);
+    expect(multi).toBeTruthy();
+
+    // non duplica
+    expect(service.loadDemoData()).toBe(false);
+    expect(service.countMaterie()).toBe(4);
+  });
 });

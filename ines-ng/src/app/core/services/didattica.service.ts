@@ -660,6 +660,196 @@ export class DidatticaService {
     this.documenti.set([]);
   }
 
+  /**
+   * Popola un piccolo dataset dimostrativo coerente (solo se vuoto), utile
+   * per esplorare tutte le sezioni: materie, classi multi-disciplina,
+   * programmazioni, attività, materiale, piano annuale e archivio.
+   * Ritorna false se i dati sono già presenti.
+   */
+  loadDemoData(): boolean {
+    if (this.materie().length > 0) return false;
+
+    const inf = this.addMateria({
+      nome: 'Informatica',
+      codice: 'INF',
+      colore: 'blue',
+      descrizione: 'Programmazione, OOP e Java',
+    });
+    const sre = this.addMateria({
+      nome: 'Sistemi e Reti',
+      codice: 'SRE',
+      colore: 'cyan',
+      descrizione: 'Reti, protocolli e sistemi operativi',
+    });
+    const gpoi = this.addMateria({
+      nome: 'GPOI',
+      codice: 'GPOI',
+      colore: 'amber',
+      descrizione: 'Gestione Progetto e Organizzazione d\u2019Impresa',
+    });
+    const ec = this.addMateria({
+      nome: 'Educazione Civica',
+      codice: 'EC',
+      colore: 'purple',
+      descrizione: 'Attività trasversali',
+    });
+
+    const c3a = this.addClasse({
+      nome: '3A',
+      indirizzo: 'Informatica e Telecomunicazioni',
+      annoScolastico: '2025/2026',
+      descrizione: '',
+      materieIds: [inf.id, sre.id, ec.id],
+    });
+    const c4a = this.addClasse({
+      nome: '4A',
+      indirizzo: 'Informatica e Telecomunicazioni',
+      annoScolastico: '2025/2026',
+      descrizione: '',
+      materieIds: [inf.id, ec.id],
+    });
+    const c5b = this.addClasse({
+      nome: '5B',
+      indirizzo: 'Informatica e Telecomunicazioni',
+      annoScolastico: '2025/2026',
+      descrizione: '',
+      materieIds: [gpoi.id, ec.id],
+    });
+
+    this.addProgrammazione({
+      materiaId: inf.id,
+      classeId: c4a.id,
+      tipo: 'annuale',
+      titolo: 'Programmazione annuale Informatica — 4A',
+      obiettivi: 'Padroneggiare la programmazione a oggetti e la progettazione UML.',
+      competenze: 'Progettare e realizzare applicativi in Java a partire da modelli UML.',
+      conoscenze: 'Classi, oggetti, ereditarietà, polimorfismo, strutture dati.',
+      abilita: 'Analizzare un problema e tradurlo in classi e metodi.',
+      prerequisiti: 'Costrutti base del linguaggio e logica di programmazione.',
+      metodologie: 'Lezione frontale, laboratorio, cooperative learning, problem solving.',
+      verifica: 'Verifiche scritte, orali e pratiche con griglie di valutazione.',
+      recupero: 'Recupero in itinere e peer tutoring.',
+      moduli: [
+        { id: 1, titolo: 'Introduzione alla OOP', unita: 'Classi e oggetti\nIncapsulamento' },
+        { id: 2, titolo: 'Ereditarietà e Polimorfismo', unita: 'Classi astratte\nInterfacce' },
+        { id: 3, titolo: 'Strutture dati', unita: 'Array\nArrayList' },
+      ],
+    });
+    this.addProgrammazione({
+      materiaId: gpoi.id,
+      classeId: c5b.id,
+      tipo: 'annuale',
+      titolo: 'Programmazione annuale GPOI — 5B',
+      obiettivi: 'Comprendere la gestione di un progetto e l\u2019organizzazione d\u2019impresa.',
+      competenze: 'Redigere un piano di progetto con WBS, tempi e risorse.',
+      conoscenze: 'Ciclo di vita del progetto, WBS, budget, qualità.',
+      abilita: 'Costruire diagrammi di Gantt e documentazione tecnica.',
+      prerequisiti: 'Concetti economici di base.',
+      metodologie: 'Casi di studio e project work.',
+      verifica: 'Prove semistrutturate e project work.',
+      recupero: 'Studio assistito e recupero in itinere.',
+      moduli: [
+        { id: 1, titolo: 'Gestire progetti e fare impresa', unita: '' },
+        { id: 2, titolo: 'Dall\u2019idea al progetto', unita: '' },
+      ],
+    });
+
+    this.addAttivita({
+      materiaId: inf.id,
+      classeId: c4a.id,
+      tipo: 'esercizio',
+      titolo: 'Esercizio: classe Libro in Java',
+      descrizione: 'Implementare la classe Libro con incapsulamento e costruttori.',
+      scadenza: '2026-01-15',
+      stato: 'da-fare',
+      tags: ['java', 'oop'],
+    });
+    this.addAttivita({
+      materiaId: inf.id,
+      classeId: c4a.id,
+      tipo: 'compito',
+      titolo: 'Compito: diagramma UML e codifica',
+      descrizione: 'Progettare il diagramma delle classi e realizzare il codice.',
+      scadenza: '2026-03-10',
+      stato: 'in-corso',
+      tags: ['uml', 'java'],
+    });
+    this.addAttivita({
+      materiaId: gpoi.id,
+      classeId: c5b.id,
+      tipo: 'verifica',
+      titolo: 'Verifica: WBS e Gantt',
+      descrizione: 'Costruire la WBS e il diagramma di Gantt di un evento.',
+      scadenza: '2026-05-20',
+      stato: 'da-fare',
+      tags: ['wbs', 'gpoi'],
+    });
+    this.addAttivita({
+      materiaId: sre.id,
+      classeId: c3a.id,
+      tipo: 'laboratorio',
+      titolo: 'Laboratorio: subnetting IPv4',
+      descrizione: 'Calcolo di sottoreti e configurazione in Packet Tracer.',
+      scadenza: '2026-02-12',
+      stato: 'da-fare',
+      tags: ['reti'],
+    });
+
+    this.addMateriale({
+      materiaId: inf.id,
+      classeId: c4a.id,
+      tipo: 'codice',
+      titolo: 'Snippet: bubble sort in Java',
+      contenuto:
+        'public static void bubbleSort(int[] a) {\n  for (int i = 0; i < a.length - 1; i++)\n    for (int j = 0; j < a.length - i - 1; j++)\n      if (a[j] > a[j + 1]) { int t = a[j]; a[j] = a[j + 1]; a[j + 1] = t; }\n}',
+    });
+    this.addMateriale({
+      materiaId: gpoi.id,
+      classeId: c5b.id,
+      tipo: 'appunti',
+      titolo: 'Dispensa: ciclo di vita del progetto',
+      contenuto: 'Avvio, pianificazione, esecuzione, monitoraggio e chiusura.',
+    });
+
+    this.addPiano(this.buildTemplatePiano('2025/2026', 0, c4a.id));
+
+    this.addDocumento({
+      annoScolastico: '2024/2025',
+      classeId: c4a.id,
+      materiaId: inf.id,
+      tipo: 'programmazione',
+      titolo: 'Programmazione 2024/2025 Informatica 4A',
+      descrizione: 'Anno precedente — utile come fonte per clonare.',
+      data: '2024-10-15',
+      fileName: 'programmazione-4a-2024.docx',
+      hasFile: false,
+    });
+    this.addDocumento({
+      annoScolastico: '2024/2025',
+      classeId: c4a.id,
+      materiaId: inf.id,
+      tipo: 'verifica',
+      titolo: 'Verifica di recupero OOP',
+      descrizione: '',
+      data: '2025-03-20',
+      fileName: 'verifica-recupero-oop.pdf',
+      hasFile: false,
+    });
+    this.addDocumento({
+      annoScolastico: '2024/2025',
+      classeId: c5b.id,
+      materiaId: gpoi.id,
+      tipo: 'scansione',
+      titolo: 'Scansione griglia di valutazione',
+      descrizione: '',
+      data: '2025-01-10',
+      fileName: 'griglia-valutazione.jpg',
+      hasFile: false,
+    });
+
+    return true;
+  }
+
   // ── Internals ──────────────────────────────────────────────────────────
 
   private load(): DidatticaState {

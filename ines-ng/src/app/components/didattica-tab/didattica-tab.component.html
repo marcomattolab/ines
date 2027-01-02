@@ -8,6 +8,14 @@
       </div>
     </div>
     <div class="flex items-center gap-2">
+      <button
+        class="icon-btn"
+        title="Come funziona Didattica"
+        aria-label="Come funziona Didattica"
+        (click)="openHelp()"
+      >
+        <mat-icon fontIcon="help_outline" class="text-sm w-4 h-4"></mat-icon>
+      </button>
       <label class="cursor-pointer" title="Importa un backup JSON">
         <input
           type="file"
@@ -87,10 +95,18 @@
                       Importa backup
                     </span>
                   </label>
+                  <button
+                    class="toolbar-btn"
+                    (click)="loadDemo()"
+                    title="Carica un dataset di esempio per esplorare il flusso"
+                  >
+                    <mat-icon fontIcon="auto_fix_high" class="text-sm w-3.5 h-3.5"></mat-icon>
+                    Dati di esempio
+                  </button>
                 </div>
               </div>
             } @else {
-              <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+              <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
                 <div class="stat-card">
                   <span
                     class="stat-icon"
@@ -147,6 +163,28 @@
                   </span>
                   <span class="stat-value">{{ overview().materiali }}</span>
                   <span class="stat-label">Materiali</span>
+                </div>
+                <div class="stat-card">
+                  <span
+                    class="stat-icon"
+                    [style.color]="'#34d399'"
+                    [style.background]="'#34d39922'"
+                  >
+                    <mat-icon fontIcon="archive" class="text-base w-4 h-4"></mat-icon>
+                  </span>
+                  <span class="stat-value">{{ overview().documenti }}</span>
+                  <span class="stat-label">Documenti</span>
+                </div>
+                <div class="stat-card">
+                  <span
+                    class="stat-icon"
+                    [style.color]="'#f97316'"
+                    [style.background]="'#f9731622'"
+                  >
+                    <mat-icon fontIcon="auto_awesome" class="text-base w-4 h-4"></mat-icon>
+                  </span>
+                  <span class="stat-value">{{ overview().piani }}</span>
+                  <span class="stat-label">Piani annuali</span>
                 </div>
               </div>
 
@@ -342,29 +380,31 @@
                     @for (group of percorsoEntries(); track group.key) {
                       <div class="percorso-month">
                         <div class="percorso-month-label">{{ group.label }}</div>
-                        @for (e of group.items; track e.id) {
-                          <div class="percorso-node">
-                            <span
-                              class="percorso-dot"
-                              [class.doc]="e.kind === 'documento'"
-                              [class.prog]="e.kind === 'programmazione'"
-                              [class.att]="e.kind === 'attivita'"
-                            >
-                              <mat-icon
-                                [fontIcon]="percorsoKindIcon(e.kind)"
-                                class="text-xs w-3 h-3"
-                              ></mat-icon>
-                            </span>
-                            <div class="flex-1 min-w-0">
-                              <span class="block truncate text-[13px] text-[var(--text-0)]">{{
-                                e.label
-                              }}</span>
-                              <span class="block text-[11px] text-[var(--text-2)]"
-                                >{{ e.sub }} · {{ formatDate(e.date) }}</span
+                        <div class="percorso-items">
+                          @for (e of group.items; track e.id) {
+                            <div class="percorso-node">
+                              <span
+                                class="percorso-dot"
+                                [class.doc]="e.kind === 'documento'"
+                                [class.prog]="e.kind === 'programmazione'"
+                                [class.att]="e.kind === 'attivita'"
                               >
+                                <mat-icon
+                                  [fontIcon]="percorsoKindIcon(e.kind)"
+                                  class="text-xs w-3 h-3"
+                                ></mat-icon>
+                              </span>
+                              <div class="flex-1 min-w-0">
+                                <span class="block truncate text-[13px] text-[var(--text-0)]">{{
+                                  e.label
+                                }}</span>
+                                <span class="block text-[11px] text-[var(--text-2)]"
+                                  >{{ e.sub }} · {{ formatDate(e.date) }}</span
+                                >
+                              </div>
                             </div>
-                          </div>
-                        }
+                          }
+                        </div>
                       </div>
                     }
                   </div>
@@ -2287,6 +2327,86 @@
           ></mat-icon>
           {{ aiLoading() ? 'Generazione…' : 'Genera piano' }}
         </app-button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- ══════════════════════════ GUIDA (POPUP) ══════════════════════════ -->
+@if (helpOpen()) {
+  <div class="modal-overlay" (click)="helpOpen.set(false)">
+    <div class="modal-card modal-lg" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <span class="flex items-center gap-2">
+          <mat-icon fontIcon="help_outline" class="text-orange-400 text-base w-4 h-4"></mat-icon>
+          Come funziona Didattica
+        </span>
+        <button class="modal-close" (click)="helpOpen.set(false)">
+          <mat-icon fontIcon="close" class="text-sm w-4 h-4"></mat-icon>
+        </button>
+      </div>
+      <div class="modal-body overflow-y-auto">
+        <div class="flex flex-col gap-3">
+          <div class="detail-section">
+            <span class="detail-label">1 · Materie e Classi</span>
+            <p class="detail-text">
+              Crea le discipline (Informatica, Sistemi e Reti, GPOI…) e le classi. Ogni classe può
+              avere una o più materie: selezionale nel form classe.
+            </p>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">2 · Programmazioni</span>
+            <p class="detail-text">
+              Prepara la programmazione disciplinare (obiettivi, competenze, conoscenze, abilità,
+              prerequisiti, metodologie, verifiche, recupero e moduli). Puoi clonare una
+              programmazione precedente dall'elenco oppure dall'Archivio: se il file ha contenuto, i
+              campi vengono estratti e precompilati automaticamente.
+            </p>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">3 · Attività e Materiale</span>
+            <p class="detail-text">
+              Registra esercizi, compiti, verifiche e laboratori con scadenza e stato, e raccogli il
+              materiale didattico (appunti, eserciziari, codice, link, PDF).
+            </p>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">4 · Piano annuale (agente)</span>
+            <p class="detail-text">
+              Genera il piano di documentazione e step dell'anno: “Piano A041” crea subito il
+              template standard; “Agente AI” genera un piano personalizzato (richiede il modello AI
+              caricato). Spunta le voci man mano che le completi.
+            </p>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">5 · Archivio</span>
+            <p class="detail-text">
+              Carica documenti degli anni precedenti (scansioni, PDF, DOCX) organizzati per anno,
+              classe e materia. Per PDF/DOCX i metadati (materia, classe, data) vengono rilevati
+              automaticamente. I file sono salvati in IndexedDB.
+            </p>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">6 · Dashboard</span>
+            <p class="detail-text">
+              Scegli classe e materia per vedere statistiche e il “percorso” (timeline) che unisce
+              documenti, programmazioni e attività in ordine cronologico.
+            </p>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">7 · Importa / Backup</span>
+            <p class="detail-text">
+              Esporta tutto in un file JSON e reimportalo quando vuoi (cambio dispositivo o backup).
+              Per i dati reali 2022/2023 usa lo script
+              <code class="text-[var(--accent-cyan)]">scripts/build-didattica-seed.mjs</code>.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <app-button variant="primary" size="sm" (onClick)="helpOpen.set(false)"
+          >Ho capito</app-button
+        >
       </div>
     </div>
   </div>
